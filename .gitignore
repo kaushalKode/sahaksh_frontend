@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+/stitch_competitive_fitness_event_platform
+API_CONTRACT.md
+DESIGN_SYSTEM.md
+FEATURES_IMPLEMENTED.md
+figma ui.pdf

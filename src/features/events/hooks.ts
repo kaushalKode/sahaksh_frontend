@@ -1,0 +1,639 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { eventsApi } from "../../services/api/events";
+import { authApi } from "../auth/auth";
+import type {
+  CategoryInput,
+  CompetitionInput,
+  EventInput,
+  EventPricingInput,
+  MediaInput,
+  ParticipantInput,
+  RecordPaymentInput,
+  RefundInput,
+  ResultInput,
+  VerifiedResultEditInput,
+} from "../../types/api";
+
+export const eventKeys = {
+  all: ["events"] as const,
+  detail: (id: string) => ["events", id] as const,
+};
+
+export const useEvents = () =>
+  useQuery({
+    queryKey: eventKeys.all,
+    queryFn: ({ signal }) => eventsApi.list(signal),
+  });
+
+export const useEvent = (id?: string) =>
+  useQuery({
+    queryKey: eventKeys.detail(id ?? ""),
+    queryFn: ({ signal }) => eventsApi.get(id!, signal),
+    enabled: Boolean(id),
+  });
+
+export const useAssignEventAdmin = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, userId }: { eventId: string; userId: string }) =>
+      eventsApi.assignAdmin(eventId, userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.all }),
+  });
+};
+
+export const useCreateEvent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: EventInput) => eventsApi.create(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.all }),
+  });
+};
+
+export const useUpdateEvent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, payload }: { eventId: string; payload: Partial<EventInput> }) =>
+      eventsApi.update(eventId, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.all }),
+  });
+};
+
+export const useCreateEventAdmin = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      eventId,
+      name,
+      email,
+      phone,
+      password,
+    }: {
+      eventId: string;
+      name: string;
+      email?: string;
+      phone?: string;
+      password: string;
+    }) => {
+      const account = await authApi.register({ name, email, phone, password, role: "VISITOR" });
+      await eventsApi.assignAdmin(eventId, account.user.id);
+      return account.user;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventKeys.all }),
+  });
+};
+
+export const useAnalytics = (id?: string) =>
+  useQuery({
+    queryKey: ["events", id, "analytics"],
+    queryFn: ({ signal }) => eventsApi.analytics(id!, signal),
+    enabled: Boolean(id),
+  });
+
+export const useCompetitions = (id?: string) =>
+  useQuery({
+    queryKey: ["events", id, "competitions"],
+    queryFn: ({ signal }) => eventsApi.competitions(id!, signal),
+    enabled: Boolean(id),
+  });
+
+export const useCreateCompetition = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, payload }: { eventId: string; payload: CompetitionInput }) =>
+      eventsApi.createCompetition(eventId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "competitions"] }),
+  });
+};
+
+export const useUpdateCompetition = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId: _eventId,
+      competitionId,
+      payload,
+    }: {
+      eventId: string;
+      competitionId: string;
+      payload: Partial<CompetitionInput>;
+    }) => eventsApi.updateCompetition(competitionId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "competitions"] }),
+  });
+};
+
+export const useDeleteCompetition = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ competitionId }: { eventId: string; competitionId: string }) =>
+      eventsApi.deleteCompetition(competitionId),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "competitions"] }),
+  });
+};
+
+export const useCategories = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "categories"],
+    queryFn: ({ signal }) => eventsApi.categories(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useCreateCategory = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, payload }: { eventId: string; payload: CategoryInput }) =>
+      eventsApi.createCategory(eventId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "categories"] }),
+  });
+};
+
+export const useUpdateCategory = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      categoryId,
+      payload,
+    }: {
+      eventId: string;
+      categoryId: string;
+      payload: Partial<Omit<CategoryInput, "competitionId">>;
+    }) => eventsApi.updateCategory(categoryId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "categories"] }),
+  });
+};
+
+export const useDeleteCategory = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId }: { eventId: string; categoryId: string }) =>
+      eventsApi.deleteCategory(categoryId),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "categories"] }),
+  });
+};
+
+export const useEventPricing = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "pricing"],
+    queryFn: ({ signal }) => eventsApi.pricing(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useCreateEventPricing = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, payload }: { eventId: string; payload: EventPricingInput }) =>
+      eventsApi.createPricing(eventId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "pricing"] }),
+  });
+};
+
+export const useEventOrganizations = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "organizations"],
+    queryFn: ({ signal }) => eventsApi.organizations(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useLinkEventOrganization = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      payload,
+    }: {
+      eventId: string;
+      payload: { organizationId: string; status?: "PENDING" | "APPROVED" | "SUSPENDED" };
+    }) => eventsApi.linkOrganization(eventId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "organizations"] }),
+  });
+};
+
+export const useConfigureOrganizationCommission = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      eventOrganizationId,
+      payload,
+    }: {
+      eventId: string;
+      eventOrganizationId: string;
+      payload: {
+        commissionParticipantAmount?: number;
+        commissionVisitorAmount?: number;
+        status?: "PENDING" | "APPROVED" | "SUSPENDED";
+      };
+    }) => eventsApi.configureOrganizationCommission(eventId, eventOrganizationId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "organizations"] }),
+  });
+};
+
+export const useRegistrations = (id?: string) =>
+  useQuery({
+    queryKey: ["events", id, "registrations"],
+    queryFn: ({ signal }) => eventsApi.registrations(id!, signal),
+    enabled: Boolean(id),
+  });
+
+export const useUpdateRegistration = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      registrationId,
+      payload,
+    }: {
+      eventId: string;
+      registrationId: string;
+      payload: { status?: string; eventOrganizationId?: string };
+    }) => eventsApi.updateRegistration(eventId, registrationId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "registrations"] }),
+  });
+};
+
+export const useAdminOverrideRegistration = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      payload,
+    }: {
+      eventId: string;
+      payload: { participantId: string; eventOrganizationId: string; overrideReason: string };
+    }) => eventsApi.adminOverrideRegistration(eventId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "registrations"] }),
+  });
+};
+
+export const useRegistrationCompetitions = (eventId?: string, registrationId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "registrations", registrationId, "competitions"],
+    queryFn: ({ signal }) => eventsApi.registrationCompetitions(eventId!, registrationId!, signal),
+    enabled: Boolean(eventId && registrationId),
+  });
+
+export const useAddRegistrationCompetition = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      registrationId,
+      payload,
+    }: {
+      eventId: string;
+      registrationId: string;
+      payload: { competitionId: string; categoryId?: string };
+    }) => eventsApi.addRegistrationCompetition(eventId, registrationId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: ["events", variables.eventId, "registrations", variables.registrationId, "competitions"],
+      }),
+  });
+};
+
+export const useRemoveRegistrationCompetition = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      registrationId,
+      registrationCompetitionId,
+    }: {
+      eventId: string;
+      registrationId: string;
+      registrationCompetitionId: string;
+    }) => eventsApi.removeRegistrationCompetition(eventId, registrationId, registrationCompetitionId),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: ["events", variables.eventId, "registrations", variables.registrationId, "competitions"],
+      }),
+  });
+};
+
+export const useParticipantProfile = (participantId?: string) =>
+  useQuery({
+    queryKey: ["participants", participantId],
+    queryFn: ({ signal }) => eventsApi.getParticipant(participantId!, signal),
+    enabled: Boolean(participantId),
+  });
+
+export const useParticipantEvents = (participantId?: string) =>
+  useQuery({
+    queryKey: ["participants", participantId, "events"],
+    queryFn: ({ signal }) => eventsApi.participantEvents(participantId!, signal),
+    enabled: Boolean(participantId),
+  });
+
+export const useParticipantCompetitions = (participantId?: string) =>
+  useQuery({
+    queryKey: ["participants", participantId, "competitions"],
+    queryFn: ({ signal }) => eventsApi.participantCompetitions(participantId!, signal),
+    enabled: Boolean(participantId),
+  });
+
+export const useParticipantResults = (participantId?: string) =>
+  useQuery({
+    queryKey: ["participants", participantId, "results"],
+    queryFn: ({ signal }) => eventsApi.participantResults(participantId!, signal),
+    enabled: Boolean(participantId),
+  });
+
+export const useCreateParticipant = () =>
+  useMutation({
+    mutationFn: (payload: ParticipantInput) => eventsApi.createParticipant(payload),
+  });
+
+export const useUpdateParticipant = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ participantId, payload }: { participantId: string; payload: ParticipantInput }) =>
+      eventsApi.updateParticipant(participantId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["participants", variables.participantId] }),
+  });
+};
+
+// Competition scoring, results, leaderboard, votes
+export const useCompetitionRegistrations = (competitionId?: string) =>
+  useQuery({
+    queryKey: ["competitions", competitionId, "registrations"],
+    queryFn: ({ signal }) => eventsApi.competitionRegistrations(competitionId!, signal),
+    enabled: Boolean(competitionId),
+  });
+
+export const useCompetitionResults = (competitionId?: string) =>
+  useQuery({
+    queryKey: ["competitions", competitionId, "results"],
+    queryFn: ({ signal }) => eventsApi.competitionResults(competitionId!, signal),
+    enabled: Boolean(competitionId),
+  });
+
+export const useCompetitionLeaderboard = (competitionId?: string) =>
+  useQuery({
+    queryKey: ["competitions", competitionId, "leaderboard"],
+    queryFn: ({ signal }) => eventsApi.competitionLeaderboard(competitionId!, signal),
+    enabled: Boolean(competitionId),
+  });
+
+export const useCompetitionVotes = (competitionId?: string) =>
+  useQuery({
+    queryKey: ["competitions", competitionId, "votes"],
+    queryFn: ({ signal }) => eventsApi.competitionVotes(competitionId!, signal),
+    enabled: Boolean(competitionId),
+  });
+
+export const usePublicLeaderboard = (slug?: string) =>
+  useQuery({
+    queryKey: ["public", "events", slug, "leaderboard"],
+    queryFn: ({ signal }) => eventsApi.publicLeaderboard(slug!, signal),
+    enabled: Boolean(slug),
+  });
+
+export const useCreateResult = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payload }: { competitionId: string; payload: ResultInput }) =>
+      eventsApi.createResult(payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["competitions", variables.competitionId, "results"] });
+      queryClient.invalidateQueries({ queryKey: ["competitions", variables.competitionId, "leaderboard"] });
+    },
+  });
+};
+
+export const useVerifyResult = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ resultId }: { competitionId: string; resultId: string }) =>
+      eventsApi.verifyResult(resultId),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["competitions", variables.competitionId, "results"] });
+      queryClient.invalidateQueries({ queryKey: ["competitions", variables.competitionId, "leaderboard"] });
+    },
+  });
+};
+
+export const useVerifiedEditResult = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      resultId,
+      payload,
+    }: {
+      competitionId: string;
+      resultId: string;
+      payload: VerifiedResultEditInput;
+    }) => eventsApi.verifiedEditResult(resultId, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["competitions", variables.competitionId, "results"] });
+      queryClient.invalidateQueries({ queryKey: ["competitions", variables.competitionId, "leaderboard"] });
+    },
+  });
+};
+
+// Commerce
+export const useOrders = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "orders"],
+    queryFn: ({ signal }) => eventsApi.orders(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useCreateOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { eventId: string; registrationCompetitionIds: string[]; currency?: string }) =>
+      eventsApi.createOrder(payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+    },
+  });
+};
+
+export const usePayments = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "payments"],
+    queryFn: ({ signal }) => eventsApi.payments(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useRecordPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payload }: { eventId: string; payload: RecordPaymentInput }) =>
+      eventsApi.recordPayment(payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "payments"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "commissions"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+    },
+  });
+};
+
+export const useMockPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId }: { eventId: string; orderId: string }) => eventsApi.mockPayment(orderId),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "payments"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "commissions"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+    },
+  });
+};
+
+export const useRefunds = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "refunds"],
+    queryFn: ({ signal }) => eventsApi.refunds(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useCreateRefund = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payload }: { eventId: string; payload: RefundInput }) =>
+      eventsApi.createRefund(payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "refunds"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+    },
+  });
+};
+
+export const useProcessRefund = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ refundId, providerRef }: { eventId: string; refundId: string; providerRef?: string }) =>
+      eventsApi.processRefund(refundId, providerRef),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "refunds"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "commissions"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+    },
+  });
+};
+
+export const useCommissions = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "commissions"],
+    queryFn: ({ signal }) => eventsApi.commissions(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+// Tickets & Check-ins
+export const useTickets = (id?: string) =>
+  useQuery({
+    queryKey: ["events", id, "tickets"],
+    queryFn: ({ signal }) => eventsApi.tickets(id!, signal),
+    enabled: Boolean(id),
+  });
+
+export const useIssueTicket = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderItemId }: { eventId: string; orderItemId: string }) =>
+      eventsApi.issueTicket(orderItemId),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "tickets"] }),
+  });
+};
+
+export const useCheckins = (id?: string) =>
+  useQuery({
+    queryKey: ["events", id, "checkins"],
+    queryFn: ({ signal }) => eventsApi.checkins(id!, signal),
+    enabled: Boolean(id),
+  });
+
+export const useCheckinTicket = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      ticketId,
+      mode = "event",
+    }: {
+      eventId: string;
+      ticketId: string;
+      mode?: "event" | "direct";
+    }) =>
+      mode === "direct"
+        ? eventsApi.checkinTicket(ticketId)
+        : eventsApi.createCheckin(eventId, ticketId),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "tickets"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "checkins"] });
+    },
+  });
+};
+
+export const useScanCheckin = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, qrToken }: { eventId: string; qrToken: string }) =>
+      eventsApi.scanCheckin(eventId, qrToken),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "tickets"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "checkins"] });
+    },
+  });
+};
+
+// Media
+export const useEventMedia = (eventId?: string) =>
+  useQuery({
+    queryKey: ["events", eventId, "media"],
+    queryFn: ({ signal }) => eventsApi.media(eventId!, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useCreateMedia = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, payload }: { eventId: string; payload: MediaInput }) =>
+      eventsApi.createMedia(eventId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
+  });
+};
+
+export const useUpdateMedia = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      mediaId,
+      payload,
+    }: {
+      eventId: string;
+      mediaId: string;
+      payload: Partial<MediaInput>;
+    }) => eventsApi.updateMedia(mediaId, payload),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
+  });
+};
+
+export const useDeleteMedia = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mediaId }: { eventId: string; mediaId: string }) =>
+      eventsApi.deleteMedia(mediaId),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
+  });
+};

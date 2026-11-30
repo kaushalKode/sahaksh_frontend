@@ -1,0 +1,69 @@
+import type {
+  Commission,
+  Competition,
+  EventOrganization,
+  EventPricing,
+  EventRegistration,
+  Organization,
+  OrganizationAnalytics,
+  OrganizationInput,
+  OrganizationMember,
+} from "../../types/api";
+import api from "./client";
+import { collectionFrom } from "./events";
+
+export const organizationsApi = {
+  create: (payload: OrganizationInput) =>
+    api.post<Organization>("/organizations", payload).then((response) => response.data),
+  list: (signal?: AbortSignal) =>
+    api.get<unknown>("/organizations", { signal }).then((response) => collectionFrom<Organization>(response.data, "organizations")),
+  get: (organizationId: string, signal?: AbortSignal) =>
+    api.get<Organization>(`/organizations/${organizationId}`, { signal }).then((response) => response.data),
+  update: (
+    organizationId: string,
+    payload: Partial<Pick<Organization, "name" | "slug" | "type" | "contactEmail" | "contactPhone" | "status">>,
+  ) =>
+    api.patch<Organization>(`/organizations/${organizationId}`, payload).then((response) => response.data),
+  createUser: (
+    organizationId: string,
+    payload: { name: string; email?: string; phone?: string; password: string; role: "PARTICIPANT" | "VISITOR" },
+  ) =>
+    api.post(`/organizations/${organizationId}/users`, payload).then((response) => response.data),
+  addMember: (organizationId: string, userId: string) =>
+    api.post<OrganizationMember>(`/organizations/${organizationId}/members`, { userId }).then((response) => response.data),
+  updateMember: (organizationId: string, memberId: string, status: string) =>
+    api
+      .patch<OrganizationMember>(`/organizations/${organizationId}/members/${memberId}`, { status })
+      .then((response) => response.data),
+  events: (organizationId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/organizations/${organizationId}/events`, { signal })
+      .then((response) => collectionFrom<EventOrganization>(response.data, "events", "eventOrganizations")),
+  members: (organizationId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/organizations/${organizationId}/members`, { signal })
+      .then((response) => collectionFrom<OrganizationMember>(response.data, "members")),
+  participants: (organizationId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/organizations/${organizationId}/participants`, { signal })
+      .then((response) => collectionFrom<EventRegistration>(response.data, "participants", "registrations")),
+  commissions: (organizationId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/organizations/${organizationId}/commissions`, { signal })
+      .then((response) => collectionFrom<Commission>(response.data, "commissions")),
+  analytics: (organizationId: string, signal?: AbortSignal) =>
+    api.get<OrganizationAnalytics>(`/organizations/${organizationId}/analytics`, { signal }).then((response) => response.data),
+  competitions: (organizationId: string, eventId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/organizations/${organizationId}/events/${eventId}/competitions`, { signal })
+      .then((response) => collectionFrom<Competition>(response.data, "competitions")),
+  pricing: (eventId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/events/${eventId}/pricing`, { signal })
+      .then((response) => collectionFrom<EventPricing>(response.data, "pricing", "prices")),
+  registerParticipant: (
+    organizationId: string,
+    payload: { eventId: string; participantId: string; competitionEntries: Array<{ competitionId: string }> },
+  ) =>
+    api.post(`/organizations/${organizationId}/event-registrations`, payload).then((response) => response.data),
+};

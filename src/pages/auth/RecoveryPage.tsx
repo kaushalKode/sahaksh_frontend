@@ -1,0 +1,3 @@
+import { Link, useLocation } from "react-router-dom";
+import { AuthShell } from "../../layouts/AuthShell";
+export default function RecoveryPage() { const reset = useLocation().pathname.includes("reset"); return <AuthShell><section className="auth-card"><p className="eyebrow">Account recovery</p><h1>{reset ? "Reset unavailable" : "Password recovery"}</h1><p>Password recovery is not available yet because the current backend contract does not provide reset-token endpoints. Please contact your Sahaksh League administrator.</p><Link className="button" to="/login">Back to sign in</Link></section></AuthShell>; }
