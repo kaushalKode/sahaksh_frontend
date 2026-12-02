@@ -1,3 +1,5 @@
+import type { Organization } from "../types/api";
+
 export const idOf = (value: unknown): string => {
   if (typeof value === "string") return value;
   if (!value || typeof value !== "object") return "";
@@ -43,6 +45,32 @@ export const displayName = (value: unknown, fallback = "Unknown") => {
   if (typeof record.displayName === "string" && record.displayName) return record.displayName;
   const nestedUser = asRecord(record.userId ?? record.user);
   if (typeof nestedUser.name === "string" && nestedUser.name) return nestedUser.name;
+  return fallback;
+};
+
+/**
+ * Resolves an organization name from an EventOrganization, populated Organization,
+ * or organization ID matched against the loaded organizations list.
+ */
+export const organizationName = (
+  value: unknown,
+  organizations?: readonly Organization[],
+  fallback = "Unknown",
+): string => {
+  const record = asRecord(value);
+  if (typeof record.organizationName === "string" && record.organizationName) {
+    return record.organizationName;
+  }
+  const candidate = record.organization ?? record.organizationId ?? value;
+  const candidateRecord = asRecord(candidate);
+  if (typeof candidateRecord.name === "string" && candidateRecord.name) {
+    return candidateRecord.name;
+  }
+  const orgId = idOf(candidate);
+  if (orgId && organizations?.length) {
+    const matched = organizations.find((org) => idOf(org) === orgId);
+    if (matched?.name) return matched.name;
+  }
   return fallback;
 };
 

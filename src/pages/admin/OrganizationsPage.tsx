@@ -20,7 +20,7 @@ import {
   useUpdateOrganizationMember,
 } from "../../features/organizations/hooks";
 import type { Organization } from "../../types/api";
-import { displayName, errorMessage, formatCurrency, idOf } from "../../utils/format";
+import { displayName, errorMessage, formatCurrency, idOf, organizationName } from "../../utils/format";
 
 const blank = {
   eventId: "",
@@ -343,7 +343,7 @@ export default function OrganizationsPage() {
           {eventOrgs.data?.map((eo) => (
             <article className="event-row" key={idOf(eo)}>
               <div>
-                <h3>{displayName(eo.organizationId)}</h3>
+                <h3>{organizationName(eo, organizations.data)}</h3>
                 <p>
                   Participant comm: {formatCurrency(eo.commissionParticipantAmount ?? 0)} · Visitor comm:{" "}
                   {formatCurrency(eo.commissionVisitorAmount ?? 0)}

@@ -86,6 +86,8 @@ export interface EventOrganization {
   _id?: string;
   eventId: Event | string;
   organizationId: Organization | string;
+  organization?: Organization;
+  organizationName?: string;
   status: "PENDING" | "APPROVED" | "SUSPENDED";
   commissionParticipantAmount?: number;
   commissionVisitorAmount?: number;

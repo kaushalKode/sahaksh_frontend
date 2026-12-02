@@ -22,13 +22,14 @@ import {
   useUpdateParticipant,
   useUpdateRegistration,
 } from "../../features/events/hooks";
+import { useOrganizations } from "../../features/organizations/hooks";
 import type { ParticipantInput } from "../../types/api";
 import {
-  asRecord,
   displayName,
   errorMessage,
   formatCurrency,
   idOf,
+  organizationName,
   participantLabel,
 } from "../../utils/format";
 
@@ -55,6 +56,7 @@ export default function ParticipantsPage() {
   const competitions = useCompetitions(eventId);
   const categories = useCategories(eventId);
   const eventOrgs = useEventOrganizations(eventId);
+  const organizations = useOrganizations();
 
   const [query, setQuery] = useState("");
   const [selectedRegId, setSelectedRegId] = useState("");
@@ -111,16 +113,28 @@ export default function ParticipantsPage() {
     }
   }, [partProfile.data]);
 
+  const resolveRegOrgName = useMemo(() => {
+    const orgs = organizations.data;
+    const eos = eventOrgs.data;
+    return (eventOrganization: unknown, fallback: string) => {
+      const eo =
+        typeof eventOrganization === "string"
+          ? eos?.find((item) => idOf(item) === eventOrganization)
+          : eventOrganization;
+      return organizationName(eo, orgs, fallback);
+    };
+  }, [eventOrgs.data, organizations.data]);
+
   const filteredRegistrations = useMemo(() => {
     const list = registrations.data ?? [];
     const term = query.trim().toLowerCase();
     if (!term) return list;
     return list.filter((reg) => {
       const name = participantLabel(reg).toLowerCase();
-      const org = displayName(asRecord(reg.eventOrganizationId).organizationId, "").toLowerCase();
+      const org = resolveRegOrgName(reg.eventOrganizationId, "").toLowerCase();
       return name.includes(term) || org.includes(term) || idOf(reg).toLowerCase().includes(term);
     });
-  }, [query, registrations.data]);
+  }, [query, registrations.data, resolveRegOrgName]);
 
   const selectedRegistration = useMemo(
     () => (registrations.data ?? []).find((r) => idOf(r) === selectedRegId),
@@ -182,8 +196,7 @@ export default function ParticipantsPage() {
           {filteredRegistrations.length ? (
             filteredRegistrations.map((reg) => {
               const rId = idOf(reg);
-              const eo = asRecord(reg.eventOrganizationId);
-              const orgName = displayName(eo.organizationId, "Organization");
+              const orgName = resolveRegOrgName(reg.eventOrganizationId, "Organization");
               const pId = idOf(reg.participantId ?? reg.participant);
               const active = selectedRegId === rId;
               return (
@@ -254,7 +267,7 @@ export default function ParticipantsPage() {
                   <option value="">Keep current</option>
                   {eventOrgs.data?.map((eo) => (
                     <option key={idOf(eo)} value={idOf(eo)}>
-                      {displayName(eo.organizationId)} ({eo.status})
+                      {organizationName(eo, organizations.data)} ({eo.status})
                     </option>
                   ))}
                 </select>
@@ -423,7 +436,7 @@ export default function ParticipantsPage() {
               <option value="">Select event organization</option>
               {eventOrgs.data?.map((eo) => (
                 <option key={idOf(eo)} value={idOf(eo)}>
-                  {displayName(eo.organizationId)} ({eo.status})
+                  {organizationName(eo, organizations.data)} ({eo.status})
                 </option>
               ))}
             </select>
