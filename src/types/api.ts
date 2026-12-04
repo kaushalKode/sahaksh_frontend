@@ -276,8 +276,10 @@ export interface OrderItem {
   id?: string;
   _id?: string;
   orderId?: string;
+  type?: "EVENT_REGISTRATION" | "COMPETITION_ENTRY" | "TICKET" | string;
   itemType?: "EVENT_REGISTRATION" | "COMPETITION_ENTRY" | "TICKET" | string;
   chargeType?: string;
+  description?: string;
   registrationCompetitionId?: string;
   amount?: number;
   totalAmount?: number;
@@ -285,19 +287,42 @@ export interface OrderItem {
   quantity?: number;
   currency?: string;
   status?: string;
+  ticket?: Ticket | null;
 }
 
 export interface Order {
   id?: string;
   _id?: string;
+  orderNo?: string;
   eventId?: string | Event;
   userId?: string | User;
+  subtotal?: number;
+  total?: number;
   totalAmount?: number;
   amount?: number;
   currency?: string;
-  status?: "PENDING" | "PAID" | "CANCELLED" | "REFUNDED" | string;
+  status?: "PENDING" | "PAID" | "CANCELLED" | "REFUNDED" | "PARTIALLY_REFUNDED" | string;
+  metadata?: Record<string, unknown>;
   items?: OrderItem[];
+  payments?: Payment[];
   createdAt?: string;
+}
+
+export interface CheckoutSession {
+  provider: string;
+  providerOrderId: string;
+  providerPaymentId: string;
+  amount: number;
+  currency: string;
+  checkoutUrl: string | null;
+  mode: string;
+}
+
+export interface MockPaymentResult {
+  payment: Payment;
+  tickets?: Ticket[];
+  orderStatus?: string;
+  mode: string;
 }
 
 export interface Payment {
@@ -366,8 +391,9 @@ export interface Ticket {
   ticketNo?: string;
   orderItemId?: string | OrderItem;
   eventId?: string | Event;
+  event?: Event;
   userId?: string | User;
-  status?: "VALID" | "USED" | "CANCELLED" | string;
+  status?: "VALID" | "USED" | "CANCELLED" | "REFUNDED" | string;
   issuedAt?: string;
   createdAt?: string;
 }

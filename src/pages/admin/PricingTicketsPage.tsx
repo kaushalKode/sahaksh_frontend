@@ -77,7 +77,7 @@ export default function PricingTicketsPage() {
             items.push({
               id: itemId,
               orderId: idOf(order),
-              amount: item.totalAmount ?? item.amount ?? order.totalAmount ?? 0,
+              amount: item.totalAmount ?? item.amount ?? order.total ?? order.totalAmount ?? 0,
               currency: item.currency ?? order.currency ?? "INR",
             });
           }

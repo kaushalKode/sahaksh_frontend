@@ -449,6 +449,12 @@ export const useOrders = (eventId?: string) =>
     enabled: Boolean(eventId),
   });
 
+export const useMyOrders = () =>
+  useQuery({
+    queryKey: ["orders", "me"],
+    queryFn: ({ signal }) => eventsApi.myOrders(signal),
+  });
+
 export const useCreateOrder = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -457,6 +463,24 @@ export const useCreateOrder = () => {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
+    },
+  });
+};
+
+export const useCreateTicketOrder = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      eventId: string;
+      quantity?: number;
+      eventOrganizationId?: string;
+      visitorUserId?: string;
+    }) => eventsApi.createTicketOrder(payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
     },
   });
 };
@@ -482,14 +506,68 @@ export const useRecordPayment = () => {
   });
 };
 
+export const useCreatePaymentCheckout = () =>
+  useMutation({
+    mutationFn: (orderId: string) => eventsApi.createPaymentCheckout(orderId),
+  });
+
+export const useSimulateMockPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      providerPaymentId,
+      outcome,
+      failureReason,
+    }: {
+      eventId?: string;
+      organizationId?: string;
+      orderId?: string;
+      providerPaymentId?: string;
+      outcome?: "CAPTURED" | "FAILED";
+      failureReason?: string;
+    }) => eventsApi.simulateMockPayment({ orderId, providerPaymentId, outcome, failureReason }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["tickets", "me"] });
+      if (variables.eventId) {
+        queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
+        queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "payments"] });
+        queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "commissions"] });
+        queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "registrations"] });
+        queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "tickets"] });
+        queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
+      }
+      if (variables.organizationId) {
+        queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "participants"] });
+        queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "members"] });
+        queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "commissions"] });
+        queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "analytics"] });
+      }
+    },
+  });
+};
+
 export const useMockPayment = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ orderId }: { eventId: string; orderId: string }) => eventsApi.mockPayment(orderId),
+    mutationFn: ({
+      orderId,
+      outcome,
+      failureReason,
+    }: {
+      eventId: string;
+      orderId: string;
+      outcome?: "CAPTURED" | "FAILED";
+      failureReason?: string;
+    }) => eventsApi.mockPayment(orderId, { outcome, failureReason }),
     onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "payments"] });
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "commissions"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "registrations"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "tickets"] });
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "analytics"] });
     },
   });
@@ -541,6 +619,12 @@ export const useTickets = (id?: string) =>
     queryKey: ["events", id, "tickets"],
     queryFn: ({ signal }) => eventsApi.tickets(id!, signal),
     enabled: Boolean(id),
+  });
+
+export const useMyTickets = () =>
+  useQuery({
+    queryKey: ["tickets", "me"],
+    queryFn: ({ signal }) => eventsApi.myTickets(signal),
   });
 
 export const useIssueTicket = () => {

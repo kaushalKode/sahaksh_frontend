@@ -78,7 +78,7 @@ export default function CommercePage() {
       (orders.data ?? []).find((o) => idOf(o) === paymentForm.orderId) ??
       (orders.data ?? []).find((o) => o.status === "PENDING");
     const targetId = targetOrder ? idOf(targetOrder) : paymentForm.orderId;
-    const orderTotal = targetOrder?.totalAmount ?? targetOrder?.amount ?? (paymentForm.amount || 499);
+    const orderTotal = targetOrder?.total ?? targetOrder?.totalAmount ?? targetOrder?.amount ?? (paymentForm.amount || 499);
     setPaymentForm({
       orderId: targetId,
       provider: "DUMMY_TEST_GATEWAY",
@@ -186,7 +186,7 @@ export default function CommercePage() {
                 setPaymentForm((c) => ({
                   ...c,
                   orderId: e.target.value,
-                  amount: chosen?.totalAmount ?? chosen?.amount ?? c.amount,
+                  amount: chosen?.total ?? chosen?.totalAmount ?? chosen?.amount ?? c.amount,
                   currency: chosen?.currency ?? c.currency,
                 }));
               }}
@@ -196,7 +196,7 @@ export default function CommercePage() {
               {orders.data?.map((order) => (
                 <option key={idOf(order)} value={idOf(order)}>
                   #{idOf(order).slice(-8)} · {order.status} ·{" "}
-                  {formatCurrency(order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}
+                  {formatCurrency(order.total ?? order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}
                 </option>
               ))}
             </select>
@@ -235,7 +235,10 @@ export default function CommercePage() {
           )}
           {(recordPayment.isSuccess || mockPayment.isSuccess) && (
             <p className="success-message" role="status">
-              Payment captured. Order marked PAID and participant entries confirmed.
+              Payment captured. Order marked PAID and participant entries confirmed
+              {mockPayment.data?.tickets?.length
+                ? ` (${mockPayment.data.tickets.length} visitor ticket(s) generated)`
+                : ""}.
             </p>
           )}
           {owner ? (
@@ -318,7 +321,7 @@ export default function CommercePage() {
               {orders.data?.map((order) => (
                 <option key={idOf(order)} value={idOf(order)}>
                   #{idOf(order).slice(-8)} · {order.status} ·{" "}
-                  {formatCurrency(order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}
+                  {formatCurrency(order.total ?? order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}
                 </option>
               ))}
             </select>
@@ -481,7 +484,7 @@ export default function CommercePage() {
                     </p>
                   </div>
                   <div className="row-actions">
-                    <strong>{formatCurrency(order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}</strong>
+                    <strong>{formatCurrency(order.total ?? order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}</strong>
                     <StatusBadge tone={order.status === "PAID" ? "success" : "warning"}>
                       {order.status ?? "PENDING"}
                     </StatusBadge>

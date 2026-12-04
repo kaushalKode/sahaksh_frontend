@@ -1311,7 +1311,7 @@ code {
   gap: 18px;
   align-items: start;
 }
-.portal-grid > :first-child { grid-row: 1 / span 3; }
+.portal-grid > :first-child { grid-row: 1 / span 4; }
 .portal-grid .event-list { max-height: 280px; overflow: auto; padding-right: 4px; }
 
 @media (max-width: 1280px) {

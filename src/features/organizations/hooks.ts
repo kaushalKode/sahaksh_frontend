@@ -1,6 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Organization, OrganizationInput } from "../../types/api";
+import type {
+  CheckoutSession,
+  EventRegistration,
+  Order,
+  OrderItem,
+  Organization,
+  OrganizationInput,
+  Participant,
+  RegistrationCompetition,
+  User,
+} from "../../types/api";
+import { eventsApi } from "../../services/api/events";
 import { organizationsApi } from "../../services/api/organizations";
+import { idOf } from "../../utils/format";
 import { authApi } from "../auth/auth";
 
 export const organizationKeys = { all: ["organizations"] as const };
@@ -157,6 +169,31 @@ export const useEventPricingForOrganization = (eventId?: string) =>
     enabled: Boolean(eventId),
   });
 
+export type ParticipantCheckoutState = {
+  role: "PARTICIPANT";
+  organizationId: string;
+  eventId: string;
+  user: User;
+  participant: Participant;
+  registration: EventRegistration;
+  competitionEntries: RegistrationCompetition[];
+  order: Order;
+  items: OrderItem[];
+  checkout: CheckoutSession;
+};
+
+export type VisitorCheckoutState = {
+  role: "VISITOR";
+  organizationId: string;
+  eventId: string;
+  user: User;
+  order: Order;
+  items: OrderItem[];
+  checkout: CheckoutSession;
+};
+
+export type OrgCheckoutState = ParticipantCheckoutState | VisitorCheckoutState;
+
 export const useCreateAndRegisterParticipant = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -165,23 +202,144 @@ export const useCreateAndRegisterParticipant = () => {
       user,
       eventId,
       competitionIds,
+      resume,
+      onStepProgress,
     }: {
       organizationId: string;
       user: { name: string; email?: string; phone?: string; password: string };
       eventId: string;
       competitionIds: string[];
-    }) => {
-      const created = await organizationsApi.createUser(organizationId, { ...user, role: "PARTICIPANT" });
-      const participantId =
-        (created as { participant?: { id?: string; _id?: string } }).participant?.id ??
-        (created as { participant?: { _id?: string } }).participant?._id;
-      if (!participantId) throw new Error("The participant profile was not returned by the server.");
-      return organizationsApi.registerParticipant(organizationId, {
+      resume?: {
+        user?: User;
+        participant?: Participant;
+        registration?: EventRegistration;
+        competitionEntries?: RegistrationCompetition[];
+        order?: Order;
+        items?: OrderItem[];
+      };
+      onStepProgress?: (partial: NonNullable<typeof resume>) => void;
+    }): Promise<ParticipantCheckoutState> => {
+      let createdUser = resume?.user;
+      let participant = resume?.participant;
+      if (!createdUser || !participant) {
+        const created = await organizationsApi.createUser(organizationId, { ...user, role: "PARTICIPANT" });
+        if (!created.participant || !idOf(created.participant)) {
+          throw new Error("The participant profile was not returned by the server.");
+        }
+        createdUser = created.user;
+        participant = created.participant;
+        onStepProgress?.({ user: createdUser, participant });
+      }
+
+      let registration = resume?.registration;
+      let competitionEntries = resume?.competitionEntries;
+      if (!registration || !competitionEntries?.length) {
+        const regResult = await organizationsApi.registerParticipant(organizationId, {
+          eventId,
+          participantId: idOf(participant),
+          competitionEntries: competitionIds.map((competitionId) => ({ competitionId })),
+        });
+        registration = regResult.registration;
+        competitionEntries = regResult.competitionEntries;
+        onStepProgress?.({ user: createdUser, participant, registration, competitionEntries });
+      }
+
+      let order = resume?.order;
+      let items = resume?.items;
+      if (!order || !items?.length) {
+        const entryIds = competitionEntries.map((entry) => idOf(entry)).filter(Boolean);
+        const orderResult = await eventsApi.createOrder({
+          eventId,
+          registrationCompetitionIds: entryIds,
+        });
+        order = orderResult.order;
+        items = orderResult.items;
+        onStepProgress?.({ user: createdUser, participant, registration, competitionEntries, order, items });
+      }
+
+      const checkoutResult = await eventsApi.createPaymentCheckout(idOf(order));
+      return {
+        role: "PARTICIPANT",
+        organizationId,
         eventId,
-        participantId,
-        competitionEntries: competitionIds.map((competitionId) => ({ competitionId })),
-      });
+        user: createdUser,
+        participant,
+        registration,
+        competitionEntries,
+        order,
+        items,
+        checkout: checkoutResult.checkout,
+      };
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.all }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "participants"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
+    },
+  });
+};
+
+export const useCreateAndCheckoutVisitor = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      organizationId,
+      user,
+      eventId,
+      eventOrganizationId,
+      quantity,
+      resume,
+      onStepProgress,
+    }: {
+      organizationId: string;
+      user: { name: string; email?: string; phone?: string; password: string };
+      eventId: string;
+      eventOrganizationId?: string;
+      quantity: number;
+      resume?: {
+        user?: User;
+        order?: Order;
+        items?: OrderItem[];
+      };
+      onStepProgress?: (partial: NonNullable<typeof resume>) => void;
+    }): Promise<VisitorCheckoutState> => {
+      let createdUser = resume?.user;
+      if (!createdUser) {
+        const created = await organizationsApi.createUser(organizationId, { ...user, role: "VISITOR" });
+        createdUser = created.user;
+        onStepProgress?.({ user: createdUser });
+      }
+
+      let order = resume?.order;
+      let items = resume?.items;
+      if (!order || !items?.length) {
+        const orderResult = await eventsApi.createTicketOrder({
+          eventId,
+          quantity,
+          eventOrganizationId,
+          visitorUserId: idOf(createdUser),
+        });
+        order = orderResult.order;
+        items = orderResult.items;
+        onStepProgress?.({ user: createdUser, order, items });
+      }
+
+      const checkoutResult = await eventsApi.createPaymentCheckout(idOf(order));
+      return {
+        role: "VISITOR",
+        organizationId,
+        eventId,
+        user: createdUser,
+        order,
+        items,
+        checkout: checkoutResult.checkout,
+      };
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
+    },
   });
 };

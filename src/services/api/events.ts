@@ -4,6 +4,7 @@ import type {
   Category,
   CategoryInput,
   Checkin,
+  CheckoutSession,
   Commission,
   Competition,
   CompetitionInput,
@@ -16,6 +17,7 @@ import type {
   EventRegistration,
   MediaInput,
   MediaItem,
+  MockPaymentResult,
   Order,
   OrderItem,
   Participant,
@@ -199,16 +201,41 @@ export const eventsApi = {
     api
       .get<unknown>(`/events/${eventId}/orders`, { signal })
       .then((r) => collectionFrom<Order>(r.data, "orders")),
+  myOrders: (signal?: AbortSignal) =>
+    api
+      .get<unknown>("/orders/me", { signal })
+      .then((r) => collectionFrom<Order>(r.data, "orders")),
+  getOrder: (orderId: string, signal?: AbortSignal) =>
+    api.get<Order>(`/orders/${orderId}`, { signal }).then((r) => r.data),
   createOrder: (payload: { eventId: string; registrationCompetitionIds: string[]; currency?: string }) =>
     api.post<{ order: Order; items: OrderItem[] }>("/orders", payload).then((r) => r.data),
+  createTicketOrder: (payload: {
+    eventId: string;
+    quantity?: number;
+    eventOrganizationId?: string;
+    visitorUserId?: string;
+  }) => api.post<{ order: Order; items: OrderItem[] }>("/orders/tickets", payload).then((r) => r.data),
   payments: (eventId: string, signal?: AbortSignal) =>
     api
       .get<unknown>(`/events/${eventId}/payments`, { signal })
       .then((r) => collectionFrom<Payment>(r.data, "payments")),
+  createPaymentCheckout: (orderId: string) =>
+    api
+      .post<{ payment: Payment; checkout: CheckoutSession }>("/payments/checkout", { orderId })
+      .then((r) => r.data),
+  simulateMockPayment: (payload: {
+    orderId?: string;
+    providerPaymentId?: string;
+    outcome?: "CAPTURED" | "FAILED";
+    failureReason?: string;
+  }) => api.post<MockPaymentResult>("/payments/mock/simulate", payload).then((r) => r.data),
   recordPayment: (payload: RecordPaymentInput) =>
     api.post<Payment>("/payments/record", payload).then((r) => r.data),
-  mockPayment: (orderId: string) =>
-    api.post<{ payment: Payment; mode: string }>("/payments/mock", { orderId }).then((r) => r.data),
+  mockPayment: (
+    orderId: string,
+    options?: { outcome?: "CAPTURED" | "FAILED"; providerPaymentId?: string; failureReason?: string },
+  ) =>
+    api.post<MockPaymentResult>("/payments/mock", { orderId, ...options }).then((r) => r.data),
   refunds: (eventId: string, signal?: AbortSignal) =>
     api
       .get<unknown>(`/events/${eventId}/refunds`, { signal })
@@ -226,6 +253,10 @@ export const eventsApi = {
   tickets: (eventId: string, signal?: AbortSignal) =>
     api
       .get<unknown>(`/events/${eventId}/tickets`, { signal })
+      .then((r) => collectionFrom<Ticket>(r.data, "tickets")),
+  myTickets: (signal?: AbortSignal) =>
+    api
+      .get<unknown>("/tickets/me", { signal })
       .then((r) => collectionFrom<Ticket>(r.data, "tickets")),
   issueTicket: (orderItemId: string) =>
     api.post<Ticket>("/tickets", { orderItemId }).then((r) => r.data),

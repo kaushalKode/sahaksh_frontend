@@ -8,6 +8,9 @@ import type {
   OrganizationAnalytics,
   OrganizationInput,
   OrganizationMember,
+  Participant,
+  RegistrationCompetition,
+  User,
 } from "../../types/api";
 import api from "./client";
 import { collectionFrom } from "./events";
@@ -28,7 +31,12 @@ export const organizationsApi = {
     organizationId: string,
     payload: { name: string; email?: string; phone?: string; password: string; role: "PARTICIPANT" | "VISITOR" },
   ) =>
-    api.post(`/organizations/${organizationId}/users`, payload).then((response) => response.data),
+    api
+      .post<{ user: User; membership: OrganizationMember; participant: Participant | null }>(
+        `/organizations/${organizationId}/users`,
+        payload,
+      )
+      .then((response) => response.data),
   addMember: (organizationId: string, userId: string) =>
     api.post<OrganizationMember>(`/organizations/${organizationId}/members`, { userId }).then((response) => response.data),
   updateMember: (organizationId: string, memberId: string, status: string) =>
@@ -65,5 +73,10 @@ export const organizationsApi = {
     organizationId: string,
     payload: { eventId: string; participantId: string; competitionEntries: Array<{ competitionId: string }> },
   ) =>
-    api.post(`/organizations/${organizationId}/event-registrations`, payload).then((response) => response.data),
+    api
+      .post<{ registration: EventRegistration; competitionEntries: RegistrationCompetition[] }>(
+        `/organizations/${organizationId}/event-registrations`,
+        payload,
+      )
+      .then((response) => response.data),
 };
