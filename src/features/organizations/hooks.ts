@@ -194,6 +194,18 @@ export type VisitorCheckoutState = {
 
 export type OrgCheckoutState = ParticipantCheckoutState | VisitorCheckoutState;
 
+export type OrgUserCreateInput = {
+  name: string;
+  username?: string;
+  age?: number;
+  weight?: number;
+  avatarUrl?: string;
+  bio?: string;
+  email?: string;
+  phone?: string;
+  password: string;
+};
+
 export const useCreateAndRegisterParticipant = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -206,7 +218,7 @@ export const useCreateAndRegisterParticipant = () => {
       onStepProgress,
     }: {
       organizationId: string;
-      user: { name: string; email?: string; phone?: string; password: string };
+      user: OrgUserCreateInput;
       eventId: string;
       competitionIds: string[];
       resume?: {
@@ -275,6 +287,7 @@ export const useCreateAndRegisterParticipant = () => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
       queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "members"] });
       queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "participants"] });
+      queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "roster"] });
       queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
     },
   });
@@ -293,7 +306,7 @@ export const useCreateAndCheckoutVisitor = () => {
       onStepProgress,
     }: {
       organizationId: string;
-      user: { name: string; email?: string; phone?: string; password: string };
+      user: OrgUserCreateInput;
       eventId: string;
       eventOrganizationId?: string;
       quantity: number;
@@ -339,7 +352,32 @@ export const useCreateAndCheckoutVisitor = () => {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
       queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "roster"] });
       queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
     },
   });
 };
+
+export const useOrganizationInvite = (organizationId?: string) =>
+  useQuery({
+    queryKey: ["organizations", organizationId, "invite"],
+    queryFn: ({ signal }) => organizationsApi.invite(organizationId!, signal),
+    enabled: Boolean(organizationId),
+  });
+
+export const useRegenerateOrganizationInvite = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (organizationId: string) => organizationsApi.regenerateInvite(organizationId),
+    onSuccess: (data, organizationId) => {
+      queryClient.setQueryData(["organizations", organizationId, "invite"], data);
+    },
+  });
+};
+
+export const useOrganizationRoster = (organizationId?: string) =>
+  useQuery({
+    queryKey: ["organizations", organizationId, "roster"],
+    queryFn: ({ signal }) => organizationsApi.roster(organizationId!, signal),
+    enabled: Boolean(organizationId),
+  });

@@ -108,7 +108,9 @@ export default function CommandCenter() {
           </div>
           <h1>{event.name}</h1>
           <p>
-            {event.venue || "Venue to be confirmed"} ·{" "}
+            {(typeof event.venue === "string"
+              ? event.venue
+              : event.venue?.name || event.venueName) || "Venue to be confirmed"} ·{" "}
             {new Date(event.startAt).toLocaleDateString("en-IN", {
               day: "numeric",
               month: "short",

@@ -30,6 +30,22 @@ export function RequireOrganizationAdmin({ children }: PropsWithChildren) {
   return <>{children}</>;
 }
 
+export function RequireParticipant({ children }: PropsWithChildren) {
+  const { session, isRestoring } = useAuth();
+  if (isRestoring) return <LoadingState />;
+  if (!session) return <Navigate to="/login" replace />;
+  if (!isOwner(session) && !hasAssignedRole(session, "PARTICIPANT")) return <Navigate to="/unauthorized" replace />;
+  return <>{children}</>;
+}
+
+export function RequireVisitor({ children }: PropsWithChildren) {
+  const { session, isRestoring } = useAuth();
+  if (isRestoring) return <LoadingState />;
+  if (!session) return <Navigate to="/login" replace />;
+  if (!isOwner(session) && !hasAssignedRole(session, "VISITOR")) return <Navigate to="/unauthorized" replace />;
+  return <>{children}</>;
+}
+
 export function PublicOnly({ children }: PropsWithChildren) {
   const { session, isRestoring } = useAuth();
   if (isRestoring) return <LoadingState />;
@@ -47,8 +63,8 @@ export function RoleHome() {
   if (hasAssignedRole(session, "ORG_ADMIN"))
     return <Navigate to="/organization" replace />;
   if (hasAssignedRole(session, "PARTICIPANT"))
-    return <Navigate to="/account" replace />;
+    return <Navigate to="/participant" replace />;
   if (hasAssignedRole(session, "VISITOR"))
-    return <Navigate to="/account" replace />;
+    return <Navigate to="/visitor" replace />;
   return <Navigate to="/unauthorized" replace />;
 }

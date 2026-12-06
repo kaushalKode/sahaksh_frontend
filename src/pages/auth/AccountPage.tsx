@@ -1,19 +1,30 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
+import { QrTicketPass } from "../../components/QrCodeCard";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { authApi } from "../../features/auth/auth";
 import { useMyTickets } from "../../features/events/hooks";
-import { eventsApi } from "../../services/api/events";
-import type { TicketQr } from "../../types/api";
-import { errorMessage, idOf } from "../../utils/format";
+import { idOf } from "../../utils/format";
 import { SessionShell } from "../../layouts/SessionShell";
 
-const schema = z.object({ name: z.string().min(2, "Enter your name."), phone: z.string().min(7, "Enter a valid phone number.").optional().or(z.literal("")) });
+const schema = z.object({
+  name: z.string().min(2, "Enter your name."),
+  username: z
+    .string()
+    .regex(/^[a-zA-Z0-9_.-]{3,30}$/, "3–30 characters (letters, numbers, _, ., -).")
+    .optional()
+    .or(z.literal("")),
+  phone: z.string().min(7, "Enter a valid phone number.").optional().or(z.literal("")),
+  age: z.coerce.number().int().min(5).max(120).optional().or(z.nan()),
+  weight: z.coerce.number().min(20).max(400).optional().or(z.nan()),
+  avatarUrl: z.string().max(2048).optional().or(z.literal("")),
+  bio: z.string().max(1000).optional().or(z.literal("")),
+});
 type FormValues = z.infer<typeof schema>;
 
 export default function AccountPage() {
@@ -21,38 +32,66 @@ export default function AccountPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const myTickets = useMyTickets();
-  const [revealedQr, setRevealedQr] = useState<TicketQr | null>(null);
-  const [qrLoadingId, setQrLoadingId] = useState("");
-  const [qrError, setQrError] = useState("");
   const form = useForm<FormValues>({ resolver: zodResolver(schema) });
-  useEffect(() => { if (session) form.reset({ name: session.user.name, phone: session.user.phone ?? "" }); }, [form, session]);
-  const update = useMutation({ mutationFn: authApi.updateMe, onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "session"] }) });
-  const logout = useMutation({ mutationFn: authApi.logout, onSettled: () => { clearSession(); navigate("/login", { replace: true }); } });
-
-  const loadQr = async (ticketId: string) => {
-    setQrError("");
-    setQrLoadingId(ticketId);
-    try {
-      const qr = await eventsApi.getTicketQr(ticketId);
-      setRevealedQr(qr);
-    } catch (err) {
-      setQrError(errorMessage(err, "Unable to load ticket QR token."));
-    } finally {
-      setQrLoadingId("");
+  useEffect(() => {
+    if (session) {
+      form.reset({
+        name: session.user.name,
+        username: session.user.username ?? "",
+        phone: session.user.phone ?? "",
+        age: session.user.age ?? undefined,
+        weight: session.user.weight ?? undefined,
+        avatarUrl: session.user.avatarUrl ?? "",
+        bio: session.user.bio ?? "",
+      });
     }
-  };
+  }, [form, session]);
+  const update = useMutation({
+    mutationFn: authApi.updateMe,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "session"] }),
+  });
+  const logout = useMutation({
+    mutationFn: authApi.logout,
+    onSettled: () => {
+      clearSession();
+      navigate("/login", { replace: true });
+    },
+  });
+
   if (isRestoring) return <LoadingState />;
   if (!session) return <ErrorState message="Your session has ended." />;
+
+  const previewAvatar = form.watch("avatarUrl");
+
   return (
     <SessionShell>
       <div className="page account-layout">
         <header className="workspace-header">
           <p className="eyebrow">Account</p>
           <h1>Profile settings</h1>
-          <p>Update the name and phone on this account. Role access is assigned by Sahaksh League administrators.</p>
+          <p>Update your DP, bio, username, weight, and contact details. Role access is assigned by Sahaksh League administrators.</p>
         </header>
         <Panel title="Personal details">
-          <form className="form-grid" onSubmit={form.handleSubmit((values) => update.mutate({ name: values.name, phone: values.phone || undefined }))}>
+          {previewAvatar && (
+            <div className="profile-avatar-row">
+              <img src={previewAvatar} alt={session.user.name} className="profile-avatar" />
+              <span className="muted">Profile photo preview</span>
+            </div>
+          )}
+          <form
+            className="form-grid"
+            onSubmit={form.handleSubmit((values) =>
+              update.mutate({
+                name: values.name,
+                username: values.username || undefined,
+                phone: values.phone || undefined,
+                age: Number.isFinite(values.age) ? values.age : undefined,
+                weight: Number.isFinite(values.weight) ? values.weight : undefined,
+                avatarUrl: values.avatarUrl || undefined,
+                bio: values.bio || undefined,
+              }),
+            )}
+          >
             <label>
               Name
               <input
@@ -63,6 +102,15 @@ export default function AccountPage() {
               {form.formState.errors.name && (
                 <small id="account-name-error" className="field-error" role="alert">
                   {form.formState.errors.name.message}
+                </small>
+              )}
+            </label>
+            <label>
+              Unique username
+              <input placeholder="e.g. athlete_01" {...form.register("username")} />
+              {form.formState.errors.username && (
+                <small className="field-error" role="alert">
+                  {form.formState.errors.username.message}
                 </small>
               )}
             </label>
@@ -82,6 +130,22 @@ export default function AccountPage() {
                   {form.formState.errors.phone.message}
                 </small>
               )}
+            </label>
+            <label>
+              Age
+              <input type="number" min={5} max={120} {...form.register("age")} />
+            </label>
+            <label>
+              Weight (kg)
+              <input type="number" step="0.1" min={20} max={400} {...form.register("weight")} />
+            </label>
+            <label className="full-span">
+              DP / Avatar image URL
+              <input type="url" placeholder="https://..." {...form.register("avatarUrl")} />
+            </label>
+            <label className="full-span">
+              Bio
+              <textarea rows={3} placeholder="Tell the league about your training or goals…" {...form.register("bio")} />
             </label>
             <label>
               Account ID
@@ -113,47 +177,13 @@ export default function AccountPage() {
             )) : <p className="muted">No roles are assigned to this account yet.</p>}
           </div>
         </Panel>
-        <Panel title="My event tickets" eyebrow="Gate passes" className="account-access">
-          <div className="event-list">
+        <Panel title="My event tickets" eyebrow="Downloadable QR passes" className="full-span">
+          <div className="ticket-pass-grid">
             {myTickets.isLoading && <p className="muted">Loading tickets…</p>}
-            {myTickets.data?.length ? myTickets.data.map((ticket) => {
-              const tId = idOf(ticket);
-              const eventName = typeof ticket.event === "object" && ticket.event?.name
-                ? ticket.event.name
-                : typeof ticket.eventId === "object" && ticket.eventId?.name
-                  ? ticket.eventId.name
-                  : "Event pass";
-              return (
-                <article className="event-row" key={tId}>
-                  <div>
-                    <h3>{ticket.ticketNo ?? tId}</h3>
-                    <p>{eventName}</p>
-                  </div>
-                  <div className="row-actions">
-                    <StatusBadge tone={ticket.status === "USED" ? "warning" : "success"}>
-                      {ticket.status ?? "VALID"}
-                    </StatusBadge>
-                    <Button
-                      type="button"
-                      className="secondary"
-                      disabled={qrLoadingId === tId}
-                      onClick={() => loadQr(tId)}
-                    >
-                      {qrLoadingId === tId ? "Loading…" : "Show QR"}
-                    </Button>
-                  </div>
-                </article>
-              );
-            }) : !myTickets.isLoading && <p className="muted">No tickets issued for this account yet.</p>}
+            {myTickets.data?.length
+              ? myTickets.data.map((ticket) => <QrTicketPass key={idOf(ticket)} ticket={ticket} />)
+              : !myTickets.isLoading && <p className="muted">No tickets issued for this account yet.</p>}
           </div>
-          {qrError && <p className="field-error" role="alert">{qrError}</p>}
-          {revealedQr && (
-            <div className="price-preview">
-              <b>Ticket QR Pass ({revealedQr.ticketNo ?? revealedQr.ticketId})</b>
-              <span>Status: {revealedQr.status ?? "VALID"}</span>
-              <span>QR Token: <code>{revealedQr.qrToken}</code></span>
-            </div>
-          )}
         </Panel>
       </div>
     </SessionShell>

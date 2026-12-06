@@ -2,7 +2,15 @@ import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { LoadingState } from "../components/ui";
-import { PublicOnly, RequireAdmin, RequireOrganizationAdmin, RequireSession, RoleHome } from "../features/auth/RouteGuards";
+import {
+  PublicOnly,
+  RequireAdmin,
+  RequireOrganizationAdmin,
+  RequireParticipant,
+  RequireSession,
+  RequireVisitor,
+  RoleHome,
+} from "../features/auth/RouteGuards";
 
 const CommandCenter = lazy(() => import("../pages/admin/CommandCenter"));
 const EventsPage = lazy(() => import("../pages/admin/EventsPage"));
@@ -18,7 +26,14 @@ const AccountPage = lazy(() => import("../pages/auth/AccountPage"));
 const RecoveryPage = lazy(() => import("../pages/auth/RecoveryPage"));
 const UnauthorizedPage = lazy(() => import("../pages/auth/UnauthorizedPage"));
 const PublicHomePage = lazy(() => import("../pages/public/PublicHomePage"));
+const PublicAboutPage = lazy(() => import("../pages/public/PublicAboutPage"));
+const PublicEventPage = lazy(() => import("../pages/public/PublicEventPage"));
+const PublicCompetitionPage = lazy(() => import("../pages/public/PublicCompetitionPage"));
+const PublicParticipantPage = lazy(() => import("../pages/public/PublicParticipantPage"));
+const JoinOrganizationPage = lazy(() => import("../pages/public/JoinOrganizationPage"));
 const OrganizationPortalPage = lazy(() => import("../pages/organization/OrganizationPortalPage"));
+const ParticipantPortalPage = lazy(() => import("../pages/participant/ParticipantPortalPage"));
+const VisitorPortalPage = lazy(() => import("../pages/visitor/VisitorPortalPage"));
 
 const load = (node: React.ReactNode) => (
   <Suspense fallback={<LoadingState />}>{node}</Suspense>
@@ -26,6 +41,12 @@ const load = (node: React.ReactNode) => (
 
 export const router = createBrowserRouter([
   { path: "/", element: load(<PublicHomePage />) },
+  { path: "/about", element: load(<PublicAboutPage />) },
+  { path: "/events/:slug", element: load(<PublicEventPage />) },
+  { path: "/events/:slug/competitions/:competitionId", element: load(<PublicCompetitionPage />) },
+  { path: "/athletes/:participantId", element: load(<PublicParticipantPage />) },
+  { path: "/join", element: load(<JoinOrganizationPage />) },
+  { path: "/join/:codeOrSlug", element: load(<JoinOrganizationPage />) },
   { path: "/login", element: <PublicOnly>{load(<LoginPage />)}</PublicOnly> },
   { path: "/register", element: <PublicOnly>{load(<RegisterPage />)}</PublicOnly> },
   { path: "/forgot-password", element: <PublicOnly>{load(<RecoveryPage />)}</PublicOnly> },
@@ -35,6 +56,8 @@ export const router = createBrowserRouter([
   { path: "/unauthorized", element: load(<UnauthorizedPage />) },
   { path: "/home", element: <RoleHome /> },
   { path: "/organization", element: <RequireOrganizationAdmin>{load(<OrganizationPortalPage />)}</RequireOrganizationAdmin> },
+  { path: "/participant", element: <RequireParticipant>{load(<ParticipantPortalPage />)}</RequireParticipant> },
+  { path: "/visitor", element: <RequireVisitor>{load(<VisitorPortalPage />)}</RequireVisitor> },
   {
     path: "/admin",
     element: <RequireAdmin><AdminLayout /></RequireAdmin>,

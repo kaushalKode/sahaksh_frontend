@@ -74,7 +74,7 @@ export function AdminLayout() {
           <img src={sahakshLogo} alt="Sahaksh League" />
           <div>
             SAHAKSH <b>LEAGUE</b>
-            <small>COMPETE · IMPROVE · ELEVATE</small>
+            <small>PRESENTED BY LAKHAN MACHINE TOOLS</small>
           </div>
           <button
             type="button"
@@ -108,8 +108,8 @@ export function AdminLayout() {
         </nav>
         <div className="rail-footer">
           <div>
-            SAHAKSH FLOOR 01
-            <strong>HEAT IN PROGRESS</strong>
+            PRESENTED BY LAKHAN MACHINE TOOLS
+            <strong>info@sahaksh.com</strong>
           </div>
           <Gauge aria-hidden="true" />
         </div>

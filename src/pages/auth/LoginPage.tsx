@@ -9,7 +9,7 @@ import { authApi } from "../../features/auth/auth";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { AuthShell } from "../../layouts/AuthShell";
 const schema = z.object({
-  email: z.string().email("Enter a valid email address"),
+  identifier: z.string().min(2, "Enter your email, phone, or username"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 type FormValues = z.infer<typeof schema>;
@@ -37,23 +37,25 @@ export default function LoginPage() {
     <AuthShell>
       <form
         className="auth-card"
-        onSubmit={handleSubmit((values) => login.mutate(values))}
+        onSubmit={handleSubmit((values) =>
+          login.mutate({ identifier: values.identifier.trim(), password: values.password }),
+        )}
       >
         <p className="eyebrow">Sign in</p>
         <h1>Welcome back.</h1>
-        <p>Sign in to manage your competitive event operations.</p>
+        <p>Sign in with your email, phone number, or unique username.</p>
         <label>
-          Email
+          Email, phone, or username
           <input
-            type="email"
-            autoComplete="email"
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? "login-email-error" : undefined}
-            {...register("email")}
+            type="text"
+            autoComplete="username"
+            aria-invalid={Boolean(errors.identifier)}
+            aria-describedby={errors.identifier ? "login-identifier-error" : undefined}
+            {...register("identifier")}
           />
-          {errors.email && (
-            <small id="login-email-error" className="field-error" role="alert">
-              {errors.email.message}
+          {errors.identifier && (
+            <small id="login-identifier-error" className="field-error" role="alert">
+              {errors.identifier.message}
             </small>
           )}
         </label>

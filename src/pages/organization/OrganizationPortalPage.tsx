@@ -1,10 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, CreditCard, RotateCcw, Ticket as TicketIcon, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  RefreshCw,
+  RotateCcw,
+  Ticket as TicketIcon,
+  XCircle,
+} from "lucide-react";
+import { QrCodeImage, downloadQrPng } from "../../components/QrCodeCard";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { SessionShell } from "../../layouts/SessionShell";
 import {
   useCreatePaymentCheckout,
   useMyOrders,
+  usePublicEvents,
   useSimulateMockPayment,
 } from "../../features/events/hooks";
 import {
@@ -14,12 +28,15 @@ import {
   useEventPricingForOrganization,
   useOrganizationCompetitions,
   useOrganizationEvents,
-  useOrganizationMembers,
-  useOrganizationParticipants,
+  useOrganizationInvite,
+  useOrganizationRoster,
   useOrganizations,
+  useRegenerateOrganizationInvite,
 } from "../../features/organizations/hooks";
+import { organizationsApi } from "../../services/api/organizations";
 import type {
   Event,
+  EventOrganization,
   EventRegistration,
   MockPaymentResult,
   Order,
@@ -28,10 +45,14 @@ import type {
   RegistrationCompetition,
   User,
 } from "../../types/api";
-import { errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
+import { exportRosterToExcel, exportRosterToPdf } from "../../utils/exportRoster";
+import { asRecord, errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
 
 type UserForm = {
   name: string;
+  username: string;
+  age: string;
+  weight: string;
   email: string;
   phone: string;
   password: string;
@@ -47,24 +68,17 @@ type StepCache = {
   items?: OrderItem[];
 };
 
-const emptyUser: UserForm = { name: "", email: "", phone: "", password: "", role: "PARTICIPANT" };
+const emptyUser: UserForm = {
+  name: "",
+  username: "",
+  age: "",
+  weight: "",
+  email: "",
+  phone: "",
+  password: "",
+  role: "PARTICIPANT",
+};
 const eventOf = (value: unknown) => (typeof value === "object" && value !== null ? (value as Event) : undefined);
-const recordOf = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
-const memberName = (value: unknown) => {
-  const record = recordOf(value);
-  const user = recordOf(record.userId ?? record.user);
-  return typeof user.name === "string" ? user.name : "Member";
-};
-const participantName = (value: unknown) => {
-  const record = recordOf(value);
-  const participant = recordOf(record.participantId ?? record.participant);
-  const user = recordOf(participant.userId ?? participant.user);
-  return typeof user.name === "string"
-    ? user.name
-    : typeof participant.displayName === "string"
-      ? participant.displayName
-      : "Participant";
-};
 
 export default function OrganizationPortalPage() {
   const organizations = useOrganizations();
@@ -72,6 +86,7 @@ export default function OrganizationPortalPage() {
   const createVisitorCheckout = useCreateAndCheckoutVisitor();
   const createCheckout = useCreatePaymentCheckout();
   const simulatePayment = useSimulateMockPayment();
+  const regenerateInvite = useRegenerateOrganizationInvite();
   const myOrders = useMyOrders();
 
   const [organizationId, setOrganizationId] = useState("");
@@ -83,12 +98,40 @@ export default function OrganizationPortalPage() {
   const [activeCheckout, setActiveCheckout] = useState<OrgCheckoutState | null>(null);
   const [paymentResult, setPaymentResult] = useState<MockPaymentResult | null>(null);
   const [failureReason, setFailureReason] = useState("Simulated payment declined");
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [rosterFilter, setRosterFilter] = useState<"ALL" | "PARTICIPANT" | "VISITOR">("ALL");
+  const [rosterSearch, setRosterSearch] = useState("");
+  const [csvDownloading, setCsvDownloading] = useState(false);
 
   const organizationEvents = useOrganizationEvents(organizationId);
-  const members = useOrganizationMembers(organizationId);
-  const participants = useOrganizationParticipants(organizationId);
+  const publicEvents = usePublicEvents();
+  const invite = useOrganizationInvite(organizationId);
+  const roster = useOrganizationRoster(organizationId);
   const competitions = useOrganizationCompetitions(organizationId, eventId);
   const pricing = useEventPricingForOrganization(eventId);
+
+  const eventsById = useMemo(() => {
+    const map = new Map<string, Event>();
+    (publicEvents.data ?? []).forEach((ev) => {
+      const id = idOf(ev);
+      if (id) map.set(id, ev);
+    });
+    return map;
+  }, [publicEvents.data]);
+
+  const resolveAssociationEvent = (association: EventOrganization) => {
+    const rec = asRecord(association);
+    const directEvent = eventOf(rec.event) ?? eventOf(association.eventId);
+    const evId = idOf(rec.event ?? association.eventId);
+    const lookupEvent = evId ? eventsById.get(evId) : undefined;
+    const name =
+      directEvent?.name ??
+      lookupEvent?.name ??
+      (typeof rec.eventName === "string" && rec.eventName ? rec.eventName : undefined) ??
+      "Approved Event";
+    const status = directEvent?.status ?? lookupEvent?.status;
+    return { id: evId, name, status };
+  };
 
   useEffect(() => {
     if (!organizationId && organizations.data?.[0]) setOrganizationId(idOf(organizations.data[0]));
@@ -100,7 +143,7 @@ export default function OrganizationPortalPage() {
   );
 
   const selectedAssociation = useMemo(
-    () => approvedEvents.find((association) => idOf(association.eventId) === eventId),
+    () => approvedEvents.find((association) => resolveAssociationEvent(association).id === eventId),
     [approvedEvents, eventId],
   );
 
@@ -135,6 +178,38 @@ export default function OrganizationPortalPage() {
     return ticketPrice.amount * Math.max(1, ticketQuantity);
   }, [compPrice, regPrice, selectedCompetitions.length, ticketPrice, ticketQuantity, user.role]);
 
+  const inviteUrl = useMemo(() => {
+    if (!invite.data?.invitePath) return "";
+    return `${window.location.origin}${invite.data.invitePath}`;
+  }, [invite.data?.invitePath]);
+
+  const filteredRosterRows = useMemo(() => {
+    const participants = roster.data?.participants ?? [];
+    const visitors = roster.data?.visitors ?? [];
+    const combined =
+      rosterFilter === "PARTICIPANT"
+        ? participants
+        : rosterFilter === "VISITOR"
+          ? visitors
+          : [...participants, ...visitors];
+    const term = rosterSearch.trim().toLowerCase();
+    if (!term) return combined;
+    return combined.filter((row) =>
+      [
+        row.name,
+        row.username ?? "",
+        row.email ?? "",
+        row.phone ?? "",
+        row.event?.name ?? "",
+        row.ticketNo ?? "",
+        row.type === "PARTICIPANT" ? row.competitions.map((c) => c.name).join(" ") : "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
+    );
+  }, [roster.data, rosterFilter, rosterSearch]);
+
   const toggleCompetition = (id: string) => {
     setStepCache((prev) => (prev.user ? { user: prev.user, participant: prev.participant } : {}));
     setSelectedCompetitions((current) =>
@@ -162,9 +237,12 @@ export default function OrganizationPortalPage() {
     simulatePayment.reset();
 
     const payload = {
-      name: user.name,
-      email: user.email || undefined,
-      phone: user.phone || undefined,
+      name: user.name.trim(),
+      username: user.username.trim() || undefined,
+      age: user.age ? Number(user.age) : undefined,
+      weight: user.weight ? Number(user.weight) : undefined,
+      email: user.email.trim() || undefined,
+      phone: user.phone.trim() || undefined,
       password: user.password,
     };
 
@@ -279,6 +357,29 @@ export default function OrganizationPortalPage() {
     });
   };
 
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    await navigator.clipboard.writeText(inviteUrl);
+    setCopiedInvite(true);
+    setTimeout(() => setCopiedInvite(false), 2000);
+  };
+
+  const handleDownloadCsv = async () => {
+    if (!organizationId) return;
+    setCsvDownloading(true);
+    try {
+      const blob = await organizationsApi.exportRosterCsv(organizationId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${roster.data?.organization.slug ?? "organization"}-roster.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setCsvDownloading(false);
+    }
+  };
+
   if (organizations.isLoading) {
     return (
       <SessionShell>
@@ -304,17 +405,17 @@ export default function OrganizationPortalPage() {
       <div className="portal-page">
         <header className="portal-header">
           <p className="eyebrow">Organization portal</p>
-          <h1>Register athletes &amp; visitors</h1>
+          <h1>Gym roster, invite links &amp; registrations</h1>
           <p>
-            Registration and visitor onboarding create an order and require mock payment simulation before entries are
-            confirmed or visitor tickets are generated.
+            Share your organization QR/invite link so athletes and visitors can self-register, or onboard them directly
+            through mock payment simulation and export full Excel/PDF rosters.
           </p>
         </header>
 
         <div className="portal-grid">
           <Panel
             title={activeCheckout ? "Mock payment simulation & fulfillment" : "Create account, order & checkout"}
-            eyebrow={activeCheckout ? "Step 2 · Payment gateway (MOCK)" : "Step 1 · Organization roster"}
+            eyebrow={activeCheckout ? "Step 2 · Payment gateway (MOCK)" : "Step 1 · Direct onboarding"}
           >
             {!activeCheckout ? (
               <form className="form-grid" onSubmit={submit}>
@@ -358,6 +459,48 @@ export default function OrganizationPortalPage() {
                   <input
                     value={user.name}
                     onChange={(event) => setUser((current) => ({ ...current, name: event.target.value }))}
+                    required
+                  />
+                </label>
+                <label>
+                  Unique username
+                  <input
+                    value={user.username}
+                    onChange={(event) => {
+                      setUser((current) => ({
+                        ...current,
+                        username: event.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""),
+                      }));
+                      setStepCache({});
+                    }}
+                    placeholder="e.g. rohan_99"
+                    minLength={3}
+                    maxLength={30}
+                    required
+                  />
+                </label>
+                <label>
+                  Age
+                  <input
+                    type="number"
+                    min={5}
+                    max={120}
+                    value={user.age}
+                    onChange={(event) => setUser((current) => ({ ...current, age: event.target.value }))}
+                    placeholder="24"
+                    required
+                  />
+                </label>
+                <label>
+                  Weight (kg)
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={20}
+                    max={400}
+                    value={user.weight}
+                    onChange={(event) => setUser((current) => ({ ...current, weight: event.target.value }))}
+                    placeholder="74.5"
                     required
                   />
                 </label>
@@ -407,10 +550,11 @@ export default function OrganizationPortalPage() {
                   >
                     <option value="">Select event</option>
                     {approvedEvents.map((association) => {
-                      const ev = eventOf(association.eventId);
+                      const evInfo = resolveAssociationEvent(association);
                       return (
-                        <option key={idOf(association)} value={idOf(association.eventId)}>
-                          {ev?.name ?? idOf(association.eventId)}
+                        <option key={idOf(association) || evInfo.id} value={evInfo.id}>
+                          {evInfo.name}
+                          {evInfo.status ? ` (${evInfo.status})` : ""}
                         </option>
                       );
                     })}
@@ -521,6 +665,7 @@ export default function OrganizationPortalPage() {
                     isSubmitting ||
                     !organizations.data?.length ||
                     !eventId ||
+                    (!user.email.trim() && !user.phone.trim()) ||
                     (user.role === "PARTICIPANT" && (selectedCompetitions.length === 0 || !participantPricingReady)) ||
                     (user.role === "VISITOR" && !visitorPricingReady)
                   }
@@ -623,7 +768,7 @@ export default function OrganizationPortalPage() {
                   <>
                     <p className="success-message" role="status">
                       {activeCheckout.role === "PARTICIPANT"
-                        ? "Payment captured! Order marked PAID, participant registration and competition entries CONFIRMED, and participant commission recorded."
+                        ? "Payment captured! Order marked PAID, participant registration CONFIRMED, participant QR ticket issued, and commission recorded."
                         : "Payment captured! Order marked PAID, visitor tickets generated, and visitor commission recorded."}
                     </p>
 
@@ -648,10 +793,10 @@ export default function OrganizationPortalPage() {
                             <div>
                               <h3>
                                 <TicketIcon size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
-                                {ticket.ticketNo ?? idOf(ticket)}
+                                {ticket.ticketNo ?? idOf(ticket)} ({ticket.ticketType ?? activeCheckout.role})
                               </h3>
                               <p>
-                                Visitor ticket · Holder: {activeCheckout.user.name} (visitor can view QR under Account)
+                                Holder: {activeCheckout.user.name} (holder can download QR ticket from their portal)
                               </p>
                             </div>
                             <StatusBadge tone={ticket.status === "USED" ? "warning" : "success"}>
@@ -673,6 +818,45 @@ export default function OrganizationPortalPage() {
             )}
           </Panel>
 
+          <Panel title="Self-registration link & QR" eyebrow="Share with athletes & visitors">
+            {invite.isLoading && <p className="muted">Loading invite code…</p>}
+            {invite.data && (
+              <div className="invite-box">
+                <div className="invite-qr-wrap">
+                  <QrCodeImage value={inviteUrl} size={136} alt={`Registration QR for ${invite.data.name}`} />
+                </div>
+                <div className="invite-meta">
+                  <p className="eyebrow">Invite code</p>
+                  <h3>{invite.data.inviteCode}</h3>
+                  <p className="muted" style={{ wordBreak: "break-all" }}>{inviteUrl}</p>
+                  <div className="form-actions">
+                    <Button type="button" className="secondary" onClick={handleCopyInvite}>
+                      <Copy size={14} aria-hidden="true" /> {copiedInvite ? "Copied!" : "Copy link"}
+                    </Button>
+                    <Button
+                      type="button"
+                      className="secondary"
+                      onClick={() => downloadQrPng(inviteUrl, `${invite.data.slug}-join-qr.png`)}
+                    >
+                      <Download size={14} aria-hidden="true" /> QR PNG
+                    </Button>
+                    <a className="button secondary" href={invite.data.invitePath} target="_blank" rel="noreferrer">
+                      <ExternalLink size={14} aria-hidden="true" /> Open
+                    </a>
+                    <Button
+                      type="button"
+                      className="secondary"
+                      disabled={regenerateInvite.isPending}
+                      onClick={() => regenerateInvite.mutate(organizationId)}
+                    >
+                      <RefreshCw size={14} aria-hidden="true" /> Regenerate
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Panel>
+
           <Panel title="Organization access" eyebrow="Scope">
             <div className="event-list">
               {organizations.data?.length ? (
@@ -680,7 +864,7 @@ export default function OrganizationPortalPage() {
                   <article className="event-row" key={idOf(organization)}>
                     <div>
                       <h3>{organization.name}</h3>
-                      <p>{organization.type} - You manage this organization</p>
+                      <p>{organization.type} · Slug: {organization.slug}</p>
                     </div>
                   </article>
                 ))
@@ -736,48 +920,133 @@ export default function OrganizationPortalPage() {
               )}
             </div>
           </Panel>
+        </div>
 
-          <Panel title="Registered participants" eyebrow="Organization roster">
-            <div className="event-list">
-              {participants.isLoading && <p className="muted">Loading participants...</p>}
-              {participants.data?.length ? (
-                participants.data.map((registration, index) => (
-                  <article
-                    className="event-row"
-                    key={String(recordOf(registration).id ?? recordOf(registration)._id ?? index)}
-                  >
-                    <div>
-                      <h3>{participantName(registration)}</h3>
-                      <p>{String(recordOf(registration).registrationNo ?? "Registered for an organization event")}</p>
-                    </div>
-                    <StatusBadge tone={recordOf(registration).status === "CONFIRMED" ? "success" : "warning"}>
-                      {String(recordOf(registration).status ?? "PENDING")}
-                    </StatusBadge>
-                  </article>
-                ))
-              ) : (
-                <p className="muted">No participants have been registered yet.</p>
-              )}
+        <div style={{ marginTop: 18 }}>
+        <Panel
+          title="Participants & visitors roster"
+          eyebrow="Detailed directory & exports"
+          className="full-span"
+        >
+          <div className="roster-toolbar">
+            <div className="row-actions">
+              {(["ALL", "PARTICIPANT", "VISITOR"] as const).map((tab) => (
+                <Button
+                  key={tab}
+                  type="button"
+                  className={rosterFilter === tab ? "" : "secondary"}
+                  onClick={() => setRosterFilter(tab)}
+                >
+                  {tab === "ALL"
+                    ? `All (${(roster.data?.participants.length ?? 0) + (roster.data?.visitors.length ?? 0)})`
+                    : tab === "PARTICIPANT"
+                      ? `Participants (${roster.data?.participants.length ?? 0})`
+                      : `Visitors (${roster.data?.visitors.length ?? 0})`}
+                </Button>
+              ))}
             </div>
-          </Panel>
+            <input
+              type="search"
+              className="roster-search"
+              placeholder="Filter by name, username, contact, event, or ticket…"
+              value={rosterSearch}
+              onChange={(event) => setRosterSearch(event.target.value)}
+            />
+            <div className="row-actions">
+              <Button
+                type="button"
+                className="secondary"
+                disabled={!roster.data}
+                onClick={() => roster.data && exportRosterToExcel(roster.data)}
+              >
+                <FileSpreadsheet size={15} aria-hidden="true" /> Excel (.xlsx)
+              </Button>
+              <Button
+                type="button"
+                className="secondary"
+                disabled={!roster.data}
+                onClick={() => roster.data && exportRosterToPdf(roster.data)}
+              >
+                <FileText size={15} aria-hidden="true" /> PDF (.pdf)
+              </Button>
+              <Button
+                type="button"
+                className="secondary"
+                disabled={!organizationId || csvDownloading}
+                onClick={handleDownloadCsv}
+              >
+                <Download size={15} aria-hidden="true" /> {csvDownloading ? "Exporting…" : "CSV"}
+              </Button>
+            </div>
+          </div>
 
-          <Panel title="Visitors & members" eyebrow="Organization roster">
-            <div className="event-list">
-              {members.isLoading && <p className="muted">Loading members...</p>}
-              {members.data?.length ? (
-                members.data.map((member, index) => (
-                  <article className="event-row" key={String(recordOf(member).id ?? recordOf(member)._id ?? index)}>
-                    <div>
-                      <h3>{memberName(member)}</h3>
-                      <p>{String(recordOf(member).status ?? "ACTIVE")}</p>
-                    </div>
-                  </article>
-                ))
-              ) : (
-                <p className="muted">No visitors or members have been added yet.</p>
-              )}
+          {roster.isLoading ? (
+            <p className="muted">Loading roster…</p>
+          ) : (
+            <div className="table-scroll">
+              <table className="roster-table">
+                <thead>
+                  <tr>
+                    <th>Role</th>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Age</th>
+                    <th>Weight</th>
+                    <th>Contact</th>
+                    <th>Event</th>
+                    <th>Competitions / Pass</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Ticket</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRosterRows.length ? (
+                    filteredRosterRows.map((row) => (
+                      <tr key={`${row.type}-${row.id}`}>
+                        <td>
+                          <StatusBadge tone={row.type === "PARTICIPANT" ? "live" : "neutral"}>
+                            {row.type}
+                          </StatusBadge>
+                        </td>
+                        <td>
+                          <strong>{row.name}</strong>
+                        </td>
+                        <td>{row.username ? `@${row.username}` : "—"}</td>
+                        <td>{row.age ?? "—"}</td>
+                        <td>{row.weight !== null && row.weight !== undefined ? `${row.weight} kg` : "—"}</td>
+                        <td>{row.email || row.phone || "—"}</td>
+                        <td>{row.event?.name ?? "—"}</td>
+                        <td>
+                          {row.type === "PARTICIPANT"
+                            ? row.competitions.map((c) => c.name).filter(Boolean).join(", ") || "—"
+                            : "Visitor Entry Pass"}
+                        </td>
+                        <td>
+                          {row.type === "PARTICIPANT" ? row.registrationStatus : row.membershipStatus}
+                        </td>
+                        <td>
+                          <StatusBadge tone={row.paymentStatus === "PAID" ? "success" : "warning"}>
+                            {row.paymentStatus}
+                          </StatusBadge>
+                        </td>
+                        <td>
+                          {row.ticketNo ? `${row.ticketNo} (${row.ticketStatus ?? "VALID"})` : "—"}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={11} className="muted">
+                        No participants or visitors match this filter.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
-          </Panel>
+          )}
+        </Panel>
         </div>
       </div>
     </SessionShell>

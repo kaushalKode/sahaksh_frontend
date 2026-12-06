@@ -7,7 +7,9 @@ import type {
   Organization,
   OrganizationAnalytics,
   OrganizationInput,
+  OrganizationInvite,
   OrganizationMember,
+  OrganizationRosterResponse,
   Participant,
   RegistrationCompetition,
   User,
@@ -29,7 +31,18 @@ export const organizationsApi = {
     api.patch<Organization>(`/organizations/${organizationId}`, payload).then((response) => response.data),
   createUser: (
     organizationId: string,
-    payload: { name: string; email?: string; phone?: string; password: string; role: "PARTICIPANT" | "VISITOR" },
+    payload: {
+      name: string;
+      username?: string;
+      age?: number;
+      weight?: number;
+      avatarUrl?: string;
+      bio?: string;
+      email?: string;
+      phone?: string;
+      password: string;
+      role: "PARTICIPANT" | "VISITOR";
+    },
   ) =>
     api
       .post<{ user: User; membership: OrganizationMember; participant: Participant | null }>(
@@ -78,5 +91,21 @@ export const organizationsApi = {
         `/organizations/${organizationId}/event-registrations`,
         payload,
       )
+      .then((response) => response.data),
+  invite: (organizationId: string, signal?: AbortSignal) =>
+    api
+      .get<OrganizationInvite>(`/organizations/${organizationId}/invite`, { signal })
+      .then((response) => response.data),
+  regenerateInvite: (organizationId: string) =>
+    api
+      .post<OrganizationInvite>(`/organizations/${organizationId}/invite/regenerate`)
+      .then((response) => response.data),
+  roster: (organizationId: string, signal?: AbortSignal) =>
+    api
+      .get<OrganizationRosterResponse>(`/organizations/${organizationId}/roster`, { signal })
+      .then((response) => response.data),
+  exportRosterCsv: (organizationId: string) =>
+    api
+      .get<Blob>(`/organizations/${organizationId}/roster/export`, { responseType: "blob" })
       .then((response) => response.data),
 };

@@ -530,6 +530,7 @@ export const useSimulateMockPayment = () => {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
       queryClient.invalidateQueries({ queryKey: ["tickets", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["users", "me", "events"] });
       if (variables.eventId) {
         queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "orders"] });
         queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "payments"] });
@@ -541,6 +542,7 @@ export const useSimulateMockPayment = () => {
       if (variables.organizationId) {
         queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "participants"] });
         queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "members"] });
+        queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "roster"] });
         queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "commissions"] });
         queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId, "analytics"] });
       }
@@ -621,10 +623,11 @@ export const useTickets = (id?: string) =>
     enabled: Boolean(id),
   });
 
-export const useMyTickets = () =>
+export const useMyTickets = (enabled = true) =>
   useQuery({
     queryKey: ["tickets", "me"],
     queryFn: ({ signal }) => eventsApi.myTickets(signal),
+    enabled,
   });
 
 export const useIssueTicket = () => {
@@ -721,3 +724,145 @@ export const useDeleteMedia = () => {
       queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
   });
 };
+
+// Public Discovery, Visitor Voting, Comments & Participant Stats
+export const usePublicEvents = () =>
+  useQuery({
+    queryKey: ["public", "events"],
+    queryFn: ({ signal }) => eventsApi.publicEvents(signal),
+  });
+
+export const usePublicEvent = (slug?: string) =>
+  useQuery({
+    queryKey: ["public", "events", slug],
+    queryFn: ({ signal }) => eventsApi.publicEvent(slug!, signal),
+    enabled: Boolean(slug),
+  });
+
+export const usePublicCompetition = (slug?: string, competitionId?: string) =>
+  useQuery({
+    queryKey: ["public", "events", slug, "competitions", competitionId],
+    queryFn: ({ signal }) => eventsApi.publicCompetition(slug!, competitionId!, signal),
+    enabled: Boolean(slug && competitionId),
+  });
+
+export const usePublicParticipant = (participantId?: string) =>
+  useQuery({
+    queryKey: ["public", "participants", participantId],
+    queryFn: ({ signal }) => eventsApi.publicParticipant(participantId!, signal),
+    enabled: Boolean(participantId),
+  });
+
+export const usePublicOrganization = (codeOrSlug?: string) =>
+  useQuery({
+    queryKey: ["public", "organizations", codeOrSlug],
+    queryFn: ({ signal }) => eventsApi.publicOrganization(codeOrSlug!, signal),
+    enabled: Boolean(codeOrSlug?.trim()),
+    retry: false,
+  });
+
+export const useSupportVote = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      competitionId,
+      participantId,
+    }: {
+      eventId: string;
+      competitionId: string;
+      participantId: string;
+      slug?: string;
+    }) => eventsApi.supportVote(eventId, competitionId, participantId),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["votes", "me"] });
+      if (variables.slug) {
+        queryClient.invalidateQueries({
+          queryKey: ["public", "events", variables.slug, "competitions", variables.competitionId],
+        });
+        queryClient.invalidateQueries({ queryKey: ["public", "events", variables.slug, "leaderboard"] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["public", "participants", variables.participantId] });
+    },
+  });
+};
+
+export const useLiveVote = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      competitionId,
+      voteValue,
+    }: {
+      eventId: string;
+      competitionId: string;
+      voteValue: number;
+      slug?: string;
+    }) => eventsApi.liveVote(eventId, competitionId, voteValue),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["votes", "me"] });
+      if (variables.slug) {
+        queryClient.invalidateQueries({
+          queryKey: ["public", "events", variables.slug, "competitions", variables.competitionId],
+        });
+        queryClient.invalidateQueries({ queryKey: ["public", "events", variables.slug, "leaderboard"] });
+      }
+    },
+  });
+};
+
+export const usePostComment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      competitionId,
+      participantId,
+      body,
+    }: {
+      eventId: string;
+      competitionId: string;
+      participantId: string;
+      body: string;
+      slug?: string;
+    }) => eventsApi.postComment(eventId, competitionId, { participantId, body }),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["comments", "me"] });
+      if (variables.slug) {
+        queryClient.invalidateQueries({
+          queryKey: ["public", "events", variables.slug, "competitions", variables.competitionId],
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ["public", "participants", variables.participantId] });
+    },
+  });
+};
+
+export const useMyVotes = (enabled = true) =>
+  useQuery({
+    queryKey: ["votes", "me"],
+    queryFn: ({ signal }) => eventsApi.myVotes(signal),
+    enabled,
+  });
+
+export const useMyComments = (enabled = true) =>
+  useQuery({
+    queryKey: ["comments", "me"],
+    queryFn: ({ signal }) => eventsApi.myComments(signal),
+    enabled,
+  });
+
+export const useMyEvents = (enabled = true) =>
+  useQuery({
+    queryKey: ["users", "me", "events"],
+    queryFn: ({ signal }) => eventsApi.myEvents(signal),
+    enabled,
+  });
+
+export const useParticipantStats = (participantId?: string) =>
+  useQuery({
+    queryKey: ["participants", participantId, "stats"],
+    queryFn: ({ signal }) => eventsApi.participantStats(participantId!, signal),
+    enabled: Boolean(participantId),
+  });

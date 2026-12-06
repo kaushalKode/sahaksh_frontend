@@ -9,8 +9,14 @@ export interface User {
   id: string;
   _id?: string;
   name: string;
+  username?: string | null;
   email?: string;
   phone?: string;
+  age?: number | null;
+  weight?: number | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  status?: string;
 }
 
 export interface SessionRole {
@@ -28,6 +34,12 @@ export interface AuthSession {
   token?: string;
 }
 
+export interface EventVenue {
+  name?: string | null;
+  address?: string | null;
+  city?: string | null;
+}
+
 export interface Event {
   id: string;
   _id?: string;
@@ -36,21 +48,38 @@ export interface Event {
   status: "DRAFT" | "PUBLISHED" | "LIVE" | "COMPLETED" | "CANCELLED";
   startAt: string;
   endAt: string;
-  venue?: string;
+  venue?: string | EventVenue | null;
+  venueName?: string | null;
+  venueAddress?: string | null;
+  venueCity?: string | null;
   description?: string;
   type?: string;
   registrationStart?: string;
   registrationEnd?: string;
+  competitions?: Competition[];
+  pricings?: EventPricing[];
+  organizations?: Array<{
+    eventOrganizationId: string;
+    id: string;
+    name: string;
+    slug: string;
+    type: string;
+    inviteCode?: string | null;
+  }>;
+  _count?: { registrations: number; competitions: number };
 }
 
 export type EventInput = Pick<Event, "name" | "slug" | "startAt" | "endAt"> &
-  Partial<Pick<Event, "description" | "type" | "venue" | "registrationStart" | "registrationEnd" | "status">>;
+  Partial<Pick<Event, "description" | "type" | "registrationStart" | "registrationEnd" | "status">> & {
+    venue?: string | EventVenue;
+  };
 
 export interface Organization {
   id: string;
   _id?: string;
   name: string;
   slug: string;
+  inviteCode?: string | null;
   type: "GYM" | "CLUB" | "ACADEMY" | "TEAM" | "COMMUNITY" | "OTHER";
   contactEmail?: string;
   contactPhone?: string;
@@ -141,6 +170,7 @@ export interface Competition {
   liveVoteCloseAt?: string;
   liveVoteMin?: number;
   liveVoteMax?: number;
+  categories?: Category[];
 }
 
 export type CompetitionInput = Pick<Competition, "name" | "slug" | "type"> &
@@ -181,9 +211,11 @@ export interface Participant {
   id?: string;
   _id?: string;
   userId?: string | User;
+  user?: User;
   displayName?: string;
   dateOfBirth?: string;
   gender?: "MALE" | "FEMALE" | "OTHER" | "UNDISCLOSED";
+  weight?: number | null;
   emergencyContact?: string | Record<string, unknown>;
   profile?: Record<string, unknown>;
 }
@@ -193,18 +225,25 @@ export type ParticipantInput = {
   displayName?: string;
   dateOfBirth?: string;
   gender?: "MALE" | "FEMALE" | "OTHER" | "UNDISCLOSED";
+  weight?: number;
   emergencyContact?: string;
 };
 
 export interface EventRegistration {
   id?: string;
   _id?: string;
+  registrationNo?: string;
   eventId?: string | Event;
+  event?: Event;
   participantId?: string | Participant;
   participant?: Participant;
   eventOrganizationId?: string | EventOrganization;
+  eventOrganization?: EventOrganization;
+  competitions?: RegistrationCompetition[];
+  ticket?: Ticket | null;
   status?: string;
   overrideReason?: string;
+  registeredAt?: string;
   createdAt?: string;
 }
 
@@ -213,8 +252,11 @@ export interface RegistrationCompetition {
   _id?: string;
   registrationId?: string | EventRegistration;
   eventRegistrationId?: string | EventRegistration;
+  eventRegistration?: EventRegistration;
   competitionId?: string | Competition;
+  competition?: Competition;
   categoryId?: string | Category;
+  category?: Category | null;
   entryFee?: number;
   currency?: string;
   status?: string;
@@ -385,14 +427,37 @@ export type RefundInput = {
   amount: number;
 };
 
+export interface TicketCompetitionInfo {
+  id: string;
+  name?: string;
+  type?: string;
+  status?: string;
+  category?: { id: string; name: string; code: string } | null;
+}
+
+export interface TicketHolderInfo {
+  id: string;
+  name: string;
+  username?: string | null;
+  age?: number | null;
+  weight?: number | null;
+  avatarUrl?: string | null;
+}
+
 export interface Ticket {
   id?: string;
   _id?: string;
   ticketNo?: string;
+  ticketType?: "VISITOR" | "PARTICIPANT" | string;
   orderItemId?: string | OrderItem;
+  eventRegistrationId?: string | null;
   eventId?: string | Event;
   event?: Event;
   userId?: string | User;
+  holder?: TicketHolderInfo;
+  organization?: { id: string; name: string; slug: string };
+  registrationNo?: string;
+  competitions?: TicketCompetitionInfo[];
   status?: "VALID" | "USED" | "CANCELLED" | "REFUNDED" | string;
   issuedAt?: string;
   createdAt?: string;
@@ -401,8 +466,14 @@ export interface Ticket {
 export interface TicketQr {
   ticketId: string;
   ticketNo?: string;
+  ticketType?: "VISITOR" | "PARTICIPANT" | string;
   qrToken: string;
   status?: string;
+  holder?: TicketHolderInfo;
+  event?: Event;
+  organization?: { id: string; name: string; slug: string };
+  registrationNo?: string;
+  competitions?: TicketCompetitionInfo[];
 }
 
 export interface Checkin {
@@ -437,6 +508,214 @@ export type MediaInput = {
   visibility?: "PUBLIC" | "PRIVATE";
   storageKey?: string;
 };
+
+export interface OrganizationInvite {
+  organizationId: string;
+  name: string;
+  slug: string;
+  inviteCode: string;
+  invitePath: string;
+}
+
+export interface RosterParticipantRow {
+  id: string;
+  type: "PARTICIPANT";
+  registrationNo: string;
+  registrationStatus: string;
+  registeredAt: string;
+  userId: string;
+  participantId: string;
+  name: string;
+  username?: string | null;
+  age?: number | null;
+  weight?: number | null;
+  email?: string | null;
+  phone?: string | null;
+  event?: { id: string; name: string; slug: string; startAt?: string } | null;
+  competitions: Array<{
+    id: string;
+    competitionId: string;
+    name: string;
+    type: string;
+    category?: string | null;
+    status: string;
+    entryFee: number;
+    currency: string;
+  }>;
+  paymentStatus: string;
+  orderNo?: string | null;
+  ticketNo?: string | null;
+  ticketStatus?: string | null;
+}
+
+export interface RosterVisitorRow {
+  id: string;
+  type: "VISITOR";
+  membershipStatus: string;
+  joinedAt: string;
+  userId: string;
+  name: string;
+  username?: string | null;
+  age?: number | null;
+  weight?: number | null;
+  email?: string | null;
+  phone?: string | null;
+  event?: { id: string; name: string; slug: string; startAt?: string } | null;
+  paymentStatus: string;
+  orderNo?: string | null;
+  tickets: Array<{ id: string; ticketNo: string; status: string }>;
+  ticketNo?: string | null;
+  ticketStatus?: string | null;
+}
+
+export interface OrganizationRosterResponse {
+  organization: { id: string; name: string; slug: string };
+  participants: RosterParticipantRow[];
+  visitors: RosterVisitorRow[];
+}
+
+export interface PublicOrganizationJoinResponse {
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+    type: string;
+    inviteCode?: string | null;
+  };
+  events: Array<{
+    eventOrganizationId: string;
+    event: Event;
+  }>;
+}
+
+export interface OrgJoinRegisterResponse {
+  user: User;
+  token: string;
+  membership: OrganizationMember;
+  participant: Participant | null;
+  organization: { id: string; name: string; slug: string; inviteCode?: string | null };
+  eventOrganization: EventOrganization;
+  registration: EventRegistration | null;
+  competitionEntries: RegistrationCompetition[];
+  order: Order;
+  items: OrderItem[];
+}
+
+export interface CommentItem {
+  id: string;
+  authorUserId: string;
+  eventId: string;
+  competitionId?: string | null;
+  participantId: string;
+  body: string;
+  createdAt: string;
+  author?: { id: string; name: string; username?: string | null; avatarUrl?: string | null };
+  participant?: {
+    id: string;
+    displayName?: string | null;
+    user?: { id: string; name: string; username?: string | null };
+  };
+  event?: { id: string; name: string; slug: string; status?: string; startAt?: string };
+  competition?: { id: string; name: string; slug?: string; type?: string };
+}
+
+export interface VoteItem {
+  id: string;
+  voterUserId: string;
+  eventId: string;
+  competitionId: string;
+  participantId?: string | null;
+  voteType: "PRE_EVENT_SUPPORT" | "LIVE_SCORE" | string;
+  voteValue: number;
+  createdAt: string;
+  event?: { id: string; name: string; slug: string; status?: string; startAt?: string };
+  competition?: { id: string; name: string; slug?: string; type?: string };
+  participant?: {
+    id: string;
+    displayName?: string | null;
+    user?: { id: string; name: string; username?: string | null; avatarUrl?: string | null };
+  } | null;
+}
+
+export interface PublicCompetitionParticipant {
+  entryId: string;
+  entryStatus: string;
+  participantId: string;
+  displayName: string;
+  username?: string | null;
+  age?: number | null;
+  weight?: number | null;
+  avatarUrl?: string | null;
+  bio?: string | null;
+  organization?: { id: string; name: string; slug: string } | null;
+  category?: { id: string; name: string; code: string } | null;
+  supportCount: number;
+  result?: Result | null;
+}
+
+export interface PublicCompetitionViewResponse {
+  event: Event;
+  competition: Competition;
+  participants: PublicCompetitionParticipant[];
+  liveAudienceScores: { average: number | null; count: number };
+  comments: CommentItem[];
+}
+
+export interface PublicParticipantProfileResponse {
+  participant: {
+    id: string;
+    displayName: string;
+    username?: string | null;
+    age?: number | null;
+    weight?: number | null;
+    avatarUrl?: string | null;
+    bio?: string | null;
+  };
+  stats: {
+    totalEvents: number;
+    totalCompetitions: number;
+    totalVotesReceived: number;
+    totalComments: number;
+  };
+  registrations: Array<{
+    id: string;
+    status: string;
+    event: Event;
+    organization?: { id: string; name: string; slug: string } | null;
+    competitions: Array<{
+      id: string;
+      status: string;
+      competition: Competition;
+      category?: Category | null;
+      result?: Result | null;
+    }>;
+  }>;
+  comments: CommentItem[];
+}
+
+export interface ParticipantStatsResponse {
+  participant: Participant & { user: User };
+  stats: {
+    totalEvents: number;
+    totalCompetitions: number;
+    totalVotesReceived: number;
+    totalComments: number;
+    verifiedResultsCount: number;
+  };
+  comments: CommentItem[];
+}
+
+export interface MyEventsResponse {
+  visiting: Array<{
+    ticketId: string;
+    ticketNo: string;
+    ticketStatus: string;
+    visitState: "VISITED" | "REGISTERED_TO_VISIT";
+    checkedInAt?: string | null;
+    event: Event;
+  }>;
+  participating: EventRegistration[];
+}
 
 export interface ApiError {
   message: string;

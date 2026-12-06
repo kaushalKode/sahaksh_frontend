@@ -11,6 +11,13 @@ import { AuthShell } from "../../layouts/AuthShell";
 const schema = z
   .object({
     name: z.string().min(2, "Enter your name."),
+    username: z
+      .string()
+      .regex(/^[a-zA-Z0-9_.-]{3,30}$/, "Username must be 3–30 characters (letters, numbers, _, ., -).")
+      .optional()
+      .or(z.literal("")),
+    age: z.coerce.number().int().min(5).max(120).optional().or(z.nan()),
+    weight: z.coerce.number().min(20).max(400).optional().or(z.nan()),
     email: z.string().email("Enter a valid email.").optional().or(z.literal("")),
     phone: z.string().min(7, "Enter a valid phone number.").optional().or(z.literal("")),
     password: z.string().min(8, "Password must be at least 8 characters."),
@@ -30,8 +37,17 @@ export default function RegisterPage() {
       navigate("/home");
     },
   });
-  return <AuthShell><form className="auth-card" onSubmit={form.handleSubmit((values) => registerUser.mutate({ ...values, email: values.email || undefined, phone: values.phone || undefined }))}>
-    <p className="eyebrow">Sahaksh League</p><h1>Create your account.</h1><p>Join as an athlete or visitor. Provide an email or phone number. Event staff accounts are assigned by administrators.</p>
+  return <AuthShell><form className="auth-card" onSubmit={form.handleSubmit((values) => registerUser.mutate({
+    name: values.name,
+    username: values.username || undefined,
+    age: Number.isFinite(values.age) ? values.age : undefined,
+    weight: Number.isFinite(values.weight) ? values.weight : undefined,
+    email: values.email || undefined,
+    phone: values.phone || undefined,
+    password: values.password,
+    role: values.role,
+  }))}>
+    <p className="eyebrow">Sahaksh League</p><h1>Create your account.</h1><p>Join as an athlete or visitor, or <Link to="/join">register through an organization link/code</Link>.</p>
     <label>
       Name
       <input
@@ -46,6 +62,29 @@ export default function RegisterPage() {
         </small>
       )}
     </label>
+    <label>
+      Unique username (optional)
+      <input
+        autoComplete="username"
+        placeholder="e.g. rohan_99"
+        {...form.register("username")}
+      />
+      {form.formState.errors.username && (
+        <small className="field-error" role="alert">
+          {form.formState.errors.username.message}
+        </small>
+      )}
+    </label>
+    <div className="form-inline-two">
+      <label>
+        Age
+        <input type="number" min={5} max={120} placeholder="24" {...form.register("age")} />
+      </label>
+      <label>
+        Weight (kg)
+        <input type="number" step="0.1" min={20} max={400} placeholder="72.5" {...form.register("weight")} />
+      </label>
+    </div>
     <label>
       Email
       <input

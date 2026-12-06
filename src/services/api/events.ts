@@ -5,6 +5,7 @@ import type {
   CategoryInput,
   Checkin,
   CheckoutSession,
+  CommentItem,
   Commission,
   Competition,
   CompetitionInput,
@@ -18,12 +19,18 @@ import type {
   MediaInput,
   MediaItem,
   MockPaymentResult,
+  MyEventsResponse,
   Order,
   OrderItem,
+  OrgJoinRegisterResponse,
   Participant,
   ParticipantInput,
+  ParticipantStatsResponse,
   Payment,
+  PublicCompetitionViewResponse,
   PublicLeaderboardResponse,
+  PublicOrganizationJoinResponse,
+  PublicParticipantProfileResponse,
   RecordPaymentInput,
   Refund,
   RefundInput,
@@ -33,6 +40,7 @@ import type {
   Ticket,
   TicketQr,
   VerifiedResultEditInput,
+  VoteItem,
 } from "../../types/api";
 
 /**
@@ -171,8 +179,12 @@ export const eventsApi = {
     api
       .get<unknown>(`/participants/${participantId}/results`, { signal })
       .then((r) => collectionFrom<Result>(r.data, "results")),
+  participantStats: (participantId: string, signal?: AbortSignal) =>
+    api.get<ParticipantStatsResponse>(`/participants/${participantId}/stats`, { signal }).then((r) => r.data),
+  myEvents: (signal?: AbortSignal) =>
+    api.get<MyEventsResponse>("/users/me/events", { signal }).then((r) => r.data),
 
-  // Competition Scoring, Results, Leaderboard & Votes
+  // Competition Scoring, Results, Leaderboard, Votes & Comments
   competitionRegistrations: (competitionId: string, signal?: AbortSignal) =>
     api
       .get<unknown>(`/competitions/${competitionId}/registrations`, { signal })
@@ -187,14 +199,74 @@ export const eventsApi = {
       .then((r) => collectionFrom<Result>(r.data, "leaderboard", "results")),
   competitionVotes: (competitionId: string, signal?: AbortSignal) =>
     api.get<CompetitionVotesResponse>(`/competitions/${competitionId}/votes`, { signal }).then((r) => r.data),
+  supportVote: (eventId: string, competitionId: string, participantId: string) =>
+    api
+      .post<VoteItem>(`/events/${eventId}/competitions/${competitionId}/support`, { participantId })
+      .then((r) => r.data),
+  liveVote: (eventId: string, competitionId: string, voteValue: number) =>
+    api
+      .post<VoteItem>(`/events/${eventId}/competitions/${competitionId}/live-vote`, { voteValue })
+      .then((r) => r.data),
+  competitionComments: (eventId: string, competitionId: string, participantId?: string, signal?: AbortSignal) =>
+    api
+      .get<CommentItem[]>(`/events/${eventId}/competitions/${competitionId}/comments`, {
+        params: participantId ? { participantId } : undefined,
+        signal,
+      })
+      .then((r) => r.data),
+  postComment: (eventId: string, competitionId: string, payload: { participantId: string; body: string }) =>
+    api
+      .post<CommentItem>(`/events/${eventId}/competitions/${competitionId}/comments`, payload)
+      .then((r) => r.data),
+  myVotes: (signal?: AbortSignal) =>
+    api.get<VoteItem[]>("/votes/me", { signal }).then((r) => r.data),
+  myComments: (signal?: AbortSignal) =>
+    api.get<CommentItem[]>("/comments/me", { signal }).then((r) => r.data),
   createResult: (payload: ResultInput) =>
     api.post<Result>("/results", payload).then((r) => r.data),
   verifyResult: (resultId: string) =>
     api.post<Result>(`/results/${resultId}/verify`, {}).then((r) => r.data),
   verifiedEditResult: (resultId: string, payload: VerifiedResultEditInput) =>
     api.patch<Result>(`/results/${resultId}/verified-edit`, payload).then((r) => r.data),
+
+  // Public Discovery & Organization Self-Registration
+  publicEvents: (signal?: AbortSignal) =>
+    api.get<unknown>("/public/events", { signal }).then((r) => collectionFrom<Event>(r.data, "events")),
+  publicEvent: (slug: string, signal?: AbortSignal) =>
+    api.get<Event>(`/public/events/${slug}`, { signal }).then((r) => r.data),
   publicLeaderboard: (slug: string, signal?: AbortSignal) =>
     api.get<PublicLeaderboardResponse>(`/public/events/${slug}/leaderboard`, { signal }).then((r) => r.data),
+  publicCompetition: (slug: string, competitionId: string, signal?: AbortSignal) =>
+    api
+      .get<PublicCompetitionViewResponse>(`/public/events/${slug}/competitions/${competitionId}`, { signal })
+      .then((r) => r.data),
+  publicParticipant: (participantId: string, signal?: AbortSignal) =>
+    api.get<PublicParticipantProfileResponse>(`/public/participants/${participantId}`, { signal }).then((r) => r.data),
+  publicOrganization: (codeOrSlug: string, signal?: AbortSignal) =>
+    api
+      .get<PublicOrganizationJoinResponse>(`/public/organizations/${encodeURIComponent(codeOrSlug)}`, { signal })
+      .then((r) => r.data),
+  publicOrganizationRegister: (
+    codeOrSlug: string,
+    payload: {
+      role: "PARTICIPANT" | "VISITOR";
+      name: string;
+      username: string;
+      email?: string;
+      phone?: string;
+      password: string;
+      age: number;
+      weight: number;
+      avatarUrl?: string;
+      bio?: string;
+      eventId: string;
+      competitionIds?: string[];
+      quantity?: number;
+    },
+  ) =>
+    api
+      .post<OrgJoinRegisterResponse>(`/public/organizations/${encodeURIComponent(codeOrSlug)}/register`, payload)
+      .then((r) => r.data),
 
   // Commerce: Orders, Payments, Commissions, Refunds
   orders: (eventId: string, signal?: AbortSignal) =>
