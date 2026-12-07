@@ -54,6 +54,9 @@ export function PublicLayout({ children }: PropsWithChildren) {
         <div className="footer-brand">
           <span>Sahaksh League · Compete · Improve · Elevate</span>
           <span className="footer-presenter">Presented by LAKHAN MACHINE TOOLS</span>
+          <span className="footer-copyright">
+            © {new Date().getFullYear()} Sahaksh League · Lakhan Machine Tools. All rights reserved.
+          </span>
         </div>
         <div className="footer-links">
           <a className="footer-email" href="mailto:info@sahaksh.com">
@@ -61,6 +64,8 @@ export function PublicLayout({ children }: PropsWithChildren) {
           </a>
           <Link to="/">Events</Link>
           <Link to="/about">About Us</Link>
+          <Link to="/terms">Terms &amp; Conditions</Link>
+          <Link to="/privacy">Privacy Policy</Link>
           <Link to="/join">Org Join</Link>
           <Link to="/register">Register</Link>
           <Link to="/login">Sign in</Link>

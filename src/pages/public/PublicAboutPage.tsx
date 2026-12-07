@@ -48,6 +48,11 @@ export default function PublicAboutPage() {
                 Our Roadmap
               </a>
             </div>
+            <div className="legal-inline-links" style={{ marginTop: 14 }}>
+              <Link to="/terms">Terms &amp; Conditions</Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/privacy">Privacy Policy</Link>
+            </div>
           </aside>
         </div>
       </section>

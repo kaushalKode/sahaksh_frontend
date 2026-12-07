@@ -9,12 +9,16 @@ import {
   FileText,
   RefreshCw,
   RotateCcw,
+  Search,
+  Share2,
   Ticket as TicketIcon,
   XCircle,
 } from "lucide-react";
-import { QrCodeImage, downloadQrPng } from "../../components/QrCodeCard";
+import { QrCodeImage, downloadQrPng, shareQrPng } from "../../components/QrCodeCard";
+import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { SessionShell } from "../../layouts/SessionShell";
+import { eventsApi } from "../../services/api/events";
 import {
   useCreatePaymentCheckout,
   useMyOrders,
@@ -102,6 +106,8 @@ export default function OrganizationPortalPage() {
   const [rosterFilter, setRosterFilter] = useState<"ALL" | "PARTICIPANT" | "VISITOR">("ALL");
   const [rosterSearch, setRosterSearch] = useState("");
   const [csvDownloading, setCsvDownloading] = useState(false);
+  const [rosterQrBusyKey, setRosterQrBusyKey] = useState<string | null>(null);
+  const [rosterQrSharedKey, setRosterQrSharedKey] = useState<string | null>(null);
 
   const organizationEvents = useOrganizationEvents(organizationId);
   const publicEvents = usePublicEvents();
@@ -380,6 +386,51 @@ export default function OrganizationPortalPage() {
     }
   };
 
+  const handleRosterQrAction = async (
+    row: (typeof filteredRosterRows)[number],
+    mode: "download" | "share",
+  ) => {
+    const rowKey = `${row.type}-${row.id}`;
+    const rec = asRecord(row);
+    const visitorTicketId = row.type === "VISITOR" ? row.tickets?.[0]?.id : undefined;
+    const ticketId =
+      visitorTicketId ||
+      (typeof rec.ticketId === "string" ? rec.ticketId : "") ||
+      idOf(rec.ticket);
+    const ticketLabel = row.ticketNo ?? "PASS";
+
+    setRosterQrBusyKey(rowKey);
+    try {
+      let qrValue = ticketLabel;
+      if (ticketId) {
+        try {
+          const qrRes = await eventsApi.getTicketQr(ticketId);
+          if (qrRes.qrToken) qrValue = qrRes.qrToken;
+        } catch {
+          // Fallback to ticketNo if QR token lookup fails
+        }
+      }
+      const branding = {
+        variant: (row.type === "PARTICIPANT" ? "participant" : "visitor") as "participant" | "visitor",
+        brandText: "SAHAKSH LEAGUE",
+        presentedBy: "PRESENTED BY LAKHAN MACHINE TOOLS",
+        organizationName: row.name,
+        gymCode: ticketLabel,
+      };
+      if (mode === "download") {
+        await downloadQrPng(qrValue, `${ticketLabel}-qr.png`, branding);
+      } else {
+        const result = await shareQrPng(qrValue, `${ticketLabel}-qr.png`, branding);
+        if (result === "copied") {
+          setRosterQrSharedKey(rowKey);
+          setTimeout(() => setRosterQrSharedKey((cur) => (cur === rowKey ? null : cur)), 2000);
+        }
+      }
+    } finally {
+      setRosterQrBusyKey((cur) => (cur === rowKey ? null : cur));
+    }
+  };
+
   if (organizations.isLoading) {
     return (
       <SessionShell>
@@ -402,7 +453,7 @@ export default function OrganizationPortalPage() {
 
   return (
     <SessionShell>
-      <div className="portal-page">
+      <div className="portal-page org-portal-page">
         <header className="portal-header">
           <p className="eyebrow">Organization portal</p>
           <h1>Gym roster, invite links &amp; registrations</h1>
@@ -822,8 +873,19 @@ export default function OrganizationPortalPage() {
             {invite.isLoading && <p className="muted">Loading invite code…</p>}
             {invite.data && (
               <div className="invite-box">
-                <div className="invite-qr-wrap">
-                  <QrCodeImage value={inviteUrl} size={136} alt={`Registration QR for ${invite.data.name}`} />
+                <div className="invite-qr-card qr-variant-organization">
+                  <div className="invite-qr-brand">
+                    <img src={sahakshLogo} alt="" className="invite-qr-logo" aria-hidden="true" />
+                    <strong>SAHAKSH <b>LEAGUE</b></strong>
+                    <span>Presented by LAKHAN MACHINE TOOLS</span>
+                  </div>
+                  <div className="invite-qr-wrap">
+                    <QrCodeImage value={inviteUrl} size={140} alt={`Registration QR for ${invite.data.name}`} />
+                  </div>
+                  <div className="invite-qr-org">
+                    <b>{invite.data.name}</b>
+                    <span>Gym Code: {invite.data.inviteCode}</span>
+                  </div>
                 </div>
                 <div className="invite-meta">
                   <p className="eyebrow">Invite code</p>
@@ -836,7 +898,15 @@ export default function OrganizationPortalPage() {
                     <Button
                       type="button"
                       className="secondary"
-                      onClick={() => downloadQrPng(inviteUrl, `${invite.data.slug}-join-qr.png`)}
+                      onClick={() =>
+                        downloadQrPng(inviteUrl, `${invite.data.slug}-join-qr.png`, {
+                          variant: "organization",
+                          brandText: "SAHAKSH LEAGUE",
+                          presentedBy: "PRESENTED BY LAKHAN MACHINE TOOLS",
+                          organizationName: invite.data.name,
+                          gymCode: invite.data.inviteCode,
+                        })
+                      }
                     >
                       <Download size={14} aria-hidden="true" /> QR PNG
                     </Button>
@@ -945,13 +1015,16 @@ export default function OrganizationPortalPage() {
                 </Button>
               ))}
             </div>
-            <input
-              type="search"
-              className="roster-search"
-              placeholder="Filter by name, username, contact, event, or ticket…"
-              value={rosterSearch}
-              onChange={(event) => setRosterSearch(event.target.value)}
-            />
+            <label className="roster-search-box">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Filter participants and visitors roster"
+                placeholder="Filter by name, username, contact, event, or ticket…"
+                value={rosterSearch}
+                onChange={(event) => setRosterSearch(event.target.value)}
+              />
+            </label>
             <div className="row-actions">
               <Button
                 type="button"
@@ -998,12 +1071,19 @@ export default function OrganizationPortalPage() {
                     <th>Status</th>
                     <th>Payment</th>
                     <th>Ticket</th>
+                    <th>QR Pass</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRosterRows.length ? (
-                    filteredRosterRows.map((row) => (
-                      <tr key={`${row.type}-${row.id}`}>
+                    filteredRosterRows.map((row) => {
+                      const rowKey = `${row.type}-${row.id}`;
+                      const hasTicket = Boolean(
+                        row.ticketNo || (row.type === "VISITOR" && row.tickets?.length),
+                      );
+                      const isBusy = rosterQrBusyKey === rowKey;
+                      return (
+                      <tr key={rowKey}>
                         <td>
                           <StatusBadge tone={row.type === "PARTICIPANT" ? "live" : "neutral"}>
                             {row.type}
@@ -1033,11 +1113,41 @@ export default function OrganizationPortalPage() {
                         <td>
                           {row.ticketNo ? `${row.ticketNo} (${row.ticketStatus ?? "VALID"})` : "—"}
                         </td>
+                        <td>
+                          {hasTicket ? (
+                            <div className="row-actions" style={{ justifyContent: "flex-start", flexWrap: "nowrap" }}>
+                              <Button
+                                type="button"
+                                className="secondary"
+                                style={{ minHeight: 32, padding: "6px 10px", fontSize: 10 }}
+                                disabled={isBusy}
+                                title="Download member QR pass"
+                                onClick={() => void handleRosterQrAction(row, "download")}
+                              >
+                                <Download size={13} aria-hidden="true" /> QR
+                              </Button>
+                              <Button
+                                type="button"
+                                className="secondary"
+                                style={{ minHeight: 32, padding: "6px 10px", fontSize: 10 }}
+                                disabled={isBusy}
+                                title="Share member QR pass"
+                                onClick={() => void handleRosterQrAction(row, "share")}
+                              >
+                                <Share2 size={13} aria-hidden="true" />{" "}
+                                {rosterQrSharedKey === rowKey ? "Copied" : "Share"}
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
                       </tr>
-                    ))
+                      );
+                    })
                   ) : (
                     <tr>
-                      <td colSpan={11} className="muted">
+                      <td colSpan={12} className="muted">
                         No participants or visitors match this filter.
                       </td>
                     </tr>

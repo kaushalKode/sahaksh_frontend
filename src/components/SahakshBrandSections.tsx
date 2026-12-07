@@ -359,6 +359,13 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
               <Mail size={15} aria-hidden="true" /> {sahakshBrand.contactEmail} <ArrowRight size={14} aria-hidden="true" />
             </a>
           </div>
+
+          <div className="legal-inline-links">
+            <span>League Policies:</span>
+            <Link to="/terms">Terms &amp; Conditions</Link>
+            <span aria-hidden="true">·</span>
+            <Link to="/privacy">Privacy Policy</Link>
+          </div>
         </div>
       </section>
     </>

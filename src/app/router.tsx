@@ -27,6 +27,8 @@ const RecoveryPage = lazy(() => import("../pages/auth/RecoveryPage"));
 const UnauthorizedPage = lazy(() => import("../pages/auth/UnauthorizedPage"));
 const PublicHomePage = lazy(() => import("../pages/public/PublicHomePage"));
 const PublicAboutPage = lazy(() => import("../pages/public/PublicAboutPage"));
+const TermsPage = lazy(() => import("../pages/public/TermsPage"));
+const PrivacyPolicyPage = lazy(() => import("../pages/public/PrivacyPolicyPage"));
 const PublicEventPage = lazy(() => import("../pages/public/PublicEventPage"));
 const PublicCompetitionPage = lazy(() => import("../pages/public/PublicCompetitionPage"));
 const PublicParticipantPage = lazy(() => import("../pages/public/PublicParticipantPage"));
@@ -42,6 +44,10 @@ const load = (node: React.ReactNode) => (
 export const router = createBrowserRouter([
   { path: "/", element: load(<PublicHomePage />) },
   { path: "/about", element: load(<PublicAboutPage />) },
+  { path: "/terms", element: load(<TermsPage />) },
+  { path: "/terms-and-conditions", element: load(<TermsPage />) },
+  { path: "/privacy", element: load(<PrivacyPolicyPage />) },
+  { path: "/privacy-policy", element: load(<PrivacyPolicyPage />) },
   { path: "/events/:slug", element: load(<PublicEventPage />) },
   { path: "/events/:slug/competitions/:competitionId", element: load(<PublicCompetitionPage />) },
   { path: "/athletes/:participantId", element: load(<PublicParticipantPage />) },
