@@ -352,9 +352,6 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
             <Link className="button secondary" to="/join">
               <QrCode size={15} aria-hidden="true" /> Join via Gym Code
             </Link>
-            <Link className="button secondary" to="/register">
-              <Building2 size={15} aria-hidden="true" /> Create Account
-            </Link>
             <a className="button secondary" href={`mailto:${sahakshBrand.contactEmail}`}>
               <Mail size={15} aria-hidden="true" /> {sahakshBrand.contactEmail} <ArrowRight size={14} aria-hidden="true" />
             </a>

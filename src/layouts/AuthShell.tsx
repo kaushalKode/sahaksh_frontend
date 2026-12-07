@@ -1,10 +1,13 @@
 import type { PropsWithChildren } from "react";
 import { Link } from "react-router-dom";
 import sahakshLogo from "../assets/sahaksh-league-logo.png";
+import arenaFloorImg from "../assets/arena-floor.jpg";
+import { PublicBackdrop } from "../components/PublicBackdrop";
 
 export function AuthShell({ children }: PropsWithChildren) {
   return (
     <div className="auth-page">
+      <PublicBackdrop />
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
@@ -16,13 +19,23 @@ export function AuthShell({ children }: PropsWithChildren) {
             <small>Presented by LAKHAN MACHINE TOOLS</small>
           </span>
         </Link>
+        <div className="auth-visual-frame">
+          <img
+            src={arenaFloorImg}
+            alt="Competitive fitness floor with deadlift and bench press stage"
+          />
+        </div>
         <div className="auth-points">
-          <p className="eyebrow">Presented by LAKHAN MACHINE TOOLS · Compete · Improve · Elevate</p>
-          <h2>Events, gyms, and athletes on one floor.</h2>
+          <div className="presenter-lockup">
+            <span>Presented by</span>
+            <strong>LAKHAN MACHINE TOOLS</strong>
+          </div>
+          <p className="eyebrow">Compete · Improve · Elevate</p>
+          <h2>Step onto the floor. Represent your gym.</h2>
           <ul>
-            <li>Owners set the event, the prices, and which gyms can register.</li>
-            <li>Event admins run the operations assigned to them.</li>
-            <li>Gyms register athletes. Participants and visitors use their own accounts.</li>
+            <li>Compete on a fair, high-energy local stage built for everyday athletes and rising talent.</li>
+            <li>Represent your gym, earn live fan support, and track every verified score and ranking.</li>
+            <li>Join through your gym&apos;s invite link or code to unlock your official QR entry pass.</li>
           </ul>
           <p className="muted" style={{ marginTop: 14 }}>
             Support: <a className="footer-email" href="mailto:info@sahaksh.com">info@sahaksh.com</a>
@@ -30,7 +43,16 @@ export function AuthShell({ children }: PropsWithChildren) {
         </div>
       </aside>
       <main id="main-content" className="auth-stage" tabIndex={-1}>
-        {children}
+        <div className="auth-stage-center">{children}</div>
+        <footer className="auth-mini-footer">
+          <span>© {new Date().getFullYear()} Sahaksh League · Lakhan Machine Tools. All rights reserved.</span>
+          <div className="auth-mini-links">
+            <Link to="/about">About Us</Link>
+            <Link to="/terms">Terms &amp; Conditions</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <a href="mailto:info@sahaksh.com">info@sahaksh.com</a>
+          </div>
+        </footer>
       </main>
     </div>
   );

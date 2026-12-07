@@ -21,7 +21,6 @@ const ParticipantsPage = lazy(() => import("../pages/admin/ParticipantsPage"));
 const OrganizationsPage = lazy(() => import("../pages/admin/OrganizationsPage"));
 const CommercePage = lazy(() => import("../pages/admin/CommercePage"));
 const LoginPage = lazy(() => import("../pages/auth/LoginPage"));
-const RegisterPage = lazy(() => import("../pages/auth/RegisterPage"));
 const AccountPage = lazy(() => import("../pages/auth/AccountPage"));
 const RecoveryPage = lazy(() => import("../pages/auth/RecoveryPage"));
 const UnauthorizedPage = lazy(() => import("../pages/auth/UnauthorizedPage"));
@@ -54,7 +53,7 @@ export const router = createBrowserRouter([
   { path: "/join", element: load(<JoinOrganizationPage />) },
   { path: "/join/:codeOrSlug", element: load(<JoinOrganizationPage />) },
   { path: "/login", element: <PublicOnly>{load(<LoginPage />)}</PublicOnly> },
-  { path: "/register", element: <PublicOnly>{load(<RegisterPage />)}</PublicOnly> },
+  { path: "/register", element: <Navigate to="/join" replace /> },
   { path: "/forgot-password", element: <PublicOnly>{load(<RecoveryPage />)}</PublicOnly> },
   { path: "/reset-password", element: <PublicOnly>{load(<RecoveryPage />)}</PublicOnly> },
   { path: "/account", element: <RequireSession>{load(<AccountPage />)}</RequireSession> },

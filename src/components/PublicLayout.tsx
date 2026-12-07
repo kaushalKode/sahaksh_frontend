@@ -28,22 +28,17 @@ export function PublicLayout({ children }: PropsWithChildren) {
           <NavLink to="/about" className={({ isActive }) => (isActive ? "nav-active" : undefined)}>
             About Us
           </NavLink>
-          <NavLink to="/join" className={({ isActive }) => (isActive ? "nav-active" : undefined)}>
+          <Link className="button" to="/join">
             Join via Gym Code
-          </NavLink>
+          </Link>
           {session ? (
-            <Link className="button" to="/home">
+            <Link className="button secondary" to="/home">
               My Portal
             </Link>
           ) : (
-            <>
-              <NavLink to="/login" className={({ isActive }) => (isActive ? "nav-active" : undefined)}>
-                Sign in
-              </NavLink>
-              <Link className="button" to="/register">
-                Join the league
-              </Link>
-            </>
+            <NavLink to="/login" className={({ isActive }) => (isActive ? "nav-active" : undefined)}>
+              Sign in
+            </NavLink>
           )}
         </nav>
       </header>
@@ -66,8 +61,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
           <Link to="/about">About Us</Link>
           <Link to="/terms">Terms &amp; Conditions</Link>
           <Link to="/privacy">Privacy Policy</Link>
-          <Link to="/join">Org Join</Link>
-          <Link to="/register">Register</Link>
+          <Link to="/join">Join via Gym Code</Link>
           <Link to="/login">Sign in</Link>
         </div>
       </footer>

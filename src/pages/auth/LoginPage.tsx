@@ -90,7 +90,7 @@ export default function LoginPage() {
         </Button>
         <p className="auth-link">
           <Link to="/forgot-password">Forgot password?</Link> ·{" "}
-          <Link to="/register">Create account</Link>
+          <Link to="/join">Join via gym code</Link>
         </p>
       </form>
     </AuthShell>
