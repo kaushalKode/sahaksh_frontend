@@ -22,6 +22,14 @@ export function RequireAdmin({ children }: PropsWithChildren) {
   return <>{children}</>;
 }
 
+export function RequireOwner({ children }: PropsWithChildren) {
+  const { session, isRestoring } = useAuth();
+  if (isRestoring) return <LoadingState />;
+  if (!session) return <Navigate to="/login" replace />;
+  if (!isOwner(session)) return <Navigate to="/unauthorized" replace />;
+  return <>{children}</>;
+}
+
 export function RequireOrganizationAdmin({ children }: PropsWithChildren) {
   const { session, isRestoring } = useAuth();
   if (isRestoring) return <LoadingState />;

@@ -11,8 +11,10 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { CategoryAnalyticsGrid } from "../../components/CategoryAnalyticsGrid";
 import {
   ErrorState,
   LoadingState,
@@ -22,14 +24,20 @@ import {
 } from "../../components/ui";
 import {
   useAnalytics,
+  useCategories,
   useCheckins,
   useCompetitions,
   useEvents,
   useEventPricing,
+  useEventWeighIns,
   useRegistrations,
   useTickets,
 } from "../../features/events/hooks";
 import { useUiStore } from "../../app/store/uiStore";
+import { useAuth } from "../../features/auth/AuthProvider";
+import { isOwner } from "../../features/auth/permissions";
+import { operationsApi } from "../../services/api/operations";
+import { formatDateTime, formatWeightRange, idOf } from "../../utils/format";
 
 const stages = [
   "Configure",
@@ -54,7 +62,7 @@ const nestedText = (value: unknown, fallback: string) => {
 };
 const participantName = (registration: unknown) => {
   const record = asRecord(registration);
-  const participant = asRecord(record.participantId ?? record.participant);
+  const participant = asRecord(record.participant ?? record.participantId);
   return nestedText(participant.userId ?? participant, "Participant pending");
 };
 const ticketLabel = (ticket: unknown) => {
@@ -62,8 +70,12 @@ const ticketLabel = (ticket: unknown) => {
   return typeof record.ticketNo === "string" ? record.ticketNo : typeof record.id === "string" ? record.id.slice(-8) : "Ticket";
 };
 export default function CommandCenter() {
+  const { session } = useAuth();
+  const owner = isOwner(session ?? undefined);
   const { data: events, isLoading, error } = useEvents();
   const { activeEventId, setActiveEventId } = useUiStore();
+  const [rosterSearch, setRosterSearch] = useState("");
+  const [expandedRosterIds, setExpandedRosterIds] = useState<Set<string>>(new Set());
   const event = useMemo(
     () =>
       events?.find((item) => (item.id ?? item._id) === activeEventId) ??
@@ -73,10 +85,51 @@ export default function CommandCenter() {
   const eventId = event && (event.id ?? event._id);
   const analytics = useAnalytics(eventId);
   const competitions = useCompetitions(eventId);
+  const categories = useCategories(eventId);
+  const weighIns = useEventWeighIns(eventId);
   const registrations = useRegistrations(eventId);
   const pricing = useEventPricing(eventId);
   const tickets = useTickets(eventId);
   const checkins = useCheckins(eventId);
+  const ownerUsers = useQuery({
+    queryKey: ["owner", "users"],
+    queryFn: ({ signal }) => operationsApi.users(signal),
+    enabled: owner,
+  });
+  const usersById = useMemo(
+    () => new Map((ownerUsers.data?.users ?? []).map((user) => [idOf(user), user])),
+    [ownerUsers.data?.users],
+  );
+  const ticketsByRegistrationId = useMemo(
+    () => new Map((tickets.data ?? []).filter((ticket) => ticket.eventRegistrationId).map((ticket) => [String(ticket.eventRegistrationId), ticket])),
+    [tickets.data],
+  );
+  const filteredRegistrations = useMemo(() => {
+    const needle = rosterSearch.trim().toLowerCase();
+    if (!needle) return registrations.data ?? [];
+    return (registrations.data ?? []).filter((registration) => {
+      const record = asRecord(registration);
+      const participant = asRecord(record.participant ?? record.participantId);
+      const participantUser = asRecord(participant.user ?? participant.userId);
+      const user = usersById.get(idOf(participantUser)) ?? participantUser;
+      const organization = asRecord(asRecord(record.eventOrganization).organization ?? record.eventOrganization);
+      const entries = Array.isArray(record.competitions) ? record.competitions : [];
+      const entryNames = entries.map((entry) => {
+        const item = asRecord(entry);
+        return asRecord(item.competition ?? item.competitionId).name;
+      });
+      return [
+        record.registrationNo,
+        record.id,
+        user.name,
+        user.username,
+        user.email,
+        user.phone,
+        organization.name,
+        ...entryNames,
+      ].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle));
+    });
+  }, [registrations.data, rosterSearch, usersById]);
   useEffect(() => {
     if (eventId && activeEventId !== eventId) setActiveEventId(eventId);
   }, [activeEventId, eventId, setActiveEventId]);
@@ -283,11 +336,110 @@ export default function CommandCenter() {
           </div>
         </Panel>
       </section>
+      <CategoryAnalyticsGrid
+        categories={categories.data}
+        competitions={competitions.data}
+        weighIns={weighIns.data}
+        isLoading={categories.isLoading || weighIns.isLoading}
+      />
       <section className="ops-grid">
-        <Panel title="Registered participants" eyebrow="Event roster" className="event-data-panel">
-          <div className="event-list">{registrations.isLoading && <p className="muted">Loading registrations...</p>}{registrations.data?.length ? registrations.data.slice(0, 6).map((registration, index) => <article className="event-row" key={String(asRecord(registration).id ?? asRecord(registration)._id ?? index)}><div><h3>{participantName(registration)}</h3><p>Event registration</p></div><StatusBadge tone="success">Registered</StatusBadge></article>) : <p className="muted">No participants registered yet.</p>}</div>
+        <Panel
+          title="Registered participants"
+          eyebrow="Event roster"
+          className="event-data-panel roster-panel"
+          action={
+            <input
+              className="command-roster-search"
+              type="search"
+              aria-label="Search registered participants"
+              placeholder="Search roster…"
+              value={rosterSearch}
+              onChange={(event) => setRosterSearch(event.target.value)}
+            />
+          }
+        >
+          <div className="event-list command-roster-list">
+            {registrations.isLoading && <p className="muted">Loading registrations...</p>}
+            {filteredRegistrations.length ? filteredRegistrations.map((registration, index) => {
+              const registrationRecord = asRecord(registration);
+              const participant = asRecord(registrationRecord.participant ?? registrationRecord.participantId);
+              const participantUser = asRecord(participant.user ?? participant.userId);
+              const user = usersById.get(idOf(participantUser)) ?? participantUser;
+              const organizationRecord = asRecord(asRecord(registrationRecord.eventOrganization).organization ?? registrationRecord.eventOrganization);
+              const entries = Array.isArray(registrationRecord.competitions) ? registrationRecord.competitions : [];
+              const ticket = ticketsByRegistrationId.get(String(registrationRecord.id ?? registrationRecord._id));
+              const registrationId = String(registrationRecord.id ?? registrationRecord._id ?? index);
+              const expanded = expandedRosterIds.has(registrationId);
+              const toggleRosterRow = () => setExpandedRosterIds((current) => {
+                const next = new Set(current);
+                if (next.has(registrationId)) next.delete(registrationId);
+                else next.add(registrationId);
+                return next;
+              });
+              return (
+                <article className={`event-row command-roster-record ${expanded ? "expanded" : "collapsed"}`} key={registrationId}>
+                  <button
+                    type="button"
+                    className="command-roster-toggle"
+                    aria-expanded={expanded}
+                    onClick={toggleRosterRow}
+                  >
+                    <div className="command-roster-heading">
+                      <span className="command-roster-serial" aria-label={`Roster number ${index + 1}`}>
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <div>
+                      <p className="eyebrow">
+                        {String(registrationRecord.registrationNo ?? "Registration")} · {String(organizationRecord.name ?? "Gym not supplied")}
+                      </p>
+                      <h3>{String(user.name ?? participantName(registration))}</h3>
+                      <p className="muted">
+                        {user.username ? `@${String(user.username)} · ` : ""}
+                        Participant ID: {idOf(participant) || "—"}
+                      </p>
+                        {!expanded && <small className="command-roster-collapsed-summary">{String(user.email ?? "No email")} · {entries.length} competition entr{entries.length === 1 ? "y" : "ies"}</small>}
+                      </div>
+                      <StatusBadge tone={registrationRecord.status === "CONFIRMED" ? "success" : "warning"}>
+                        {String(registrationRecord.status ?? "PENDING")}
+                      </StatusBadge>
+                    </div>
+                  </button>
+
+                  {expanded && <>
+                    <div className="command-roster-details">
+                    <span><b>Contact</b>{String(user.email ?? "No email")}{user.phone ? ` · ${String(user.phone)}` : " · No phone"}</span>
+                    <span><b>Age / weight</b>{String(user.age ?? "—")} years · {String(user.weight ?? "—")} kg</span>
+                    <span><b>Gym</b>{String(organizationRecord.name ?? "Not linked")}</span>
+                    <span><b>Registered</b>{formatDateTime(String(registrationRecord.registeredAt ?? registrationRecord.createdAt ?? ""))}</span>
+                    <span><b>Registration ID</b>{registrationId}</span>
+                    <span><b>Ticket</b>{ticket ? `${ticket.ticketNo ?? idOf(ticket)} · ${ticket.status ?? "VALID"}` : "No ticket issued"}</span>
+                    </div>
+
+                    <div className="command-roster-entries">
+                    <strong>Competition entries ({entries.length})</strong>
+                    {entries.length ? <>
+                      <div className="command-roster-entry-head" aria-hidden="true"><span>Competition / category</span><span>Weight record</span><span>Weigh-in</span></div>
+                      {entries.map((entry, entryIndex) => {
+                      const entryRecord = asRecord(entry);
+                      const competition = asRecord(entryRecord.competition ?? entryRecord.competitionId);
+                      const category = asRecord(entryRecord.category ?? entryRecord.categoryId);
+                      return (
+                        <div className="command-roster-entry" key={String(entryRecord.id ?? entryRecord._id ?? entryIndex)}>
+                          <span><b>{String(competition.name ?? "Competition")}</b>{category.name ? `${String(category.name)} (${formatWeightRange({ minWeight: typeof category.minWeight === "number" ? category.minWeight : null, maxWeight: typeof category.maxWeight === "number" ? category.maxWeight : null })})` : "Uncategorized"}</span>
+                          <span>{String(entryRecord.registeredWeight ?? "—")} kg registered · {String(entryRecord.weighInWeight ?? "—")} kg official</span>
+                          <StatusBadge tone={entryRecord.weighInStatus === "FINALIZED" ? "success" : "warning"}>{String(entryRecord.weighInStatus ?? "PENDING")}</StatusBadge>
+                        </div>
+                      );
+                      })}
+                    </> : <span className="muted">No competition entries attached.</span>}
+                    </div>
+                  </>}
+                </article>
+              );
+            }) : !registrations.isLoading && <p className="muted">{rosterSearch ? "No roster records match this search." : "No participants registered yet."}</p>}
+          </div>
         </Panel>
-        <Panel title="Competitions" eyebrow="Configured disciplines" className="event-data-panel">
+        <Panel title="Competitions" eyebrow="Configured disciplines" className="event-data-panel compact-disciplines-panel">
           <div className="event-list">{competitions.data?.length ? competitions.data.map((competition) => <article className="event-row" key={competition.id ?? competition._id}><div><h3>{competition.name}</h3><p>{competition.type}</p></div><StatusBadge tone={competition.status === "LIVE" ? "live" : "neutral"}>{competition.status}</StatusBadge></article>) : <p className="muted">No competitions configured.</p>}</div>
         </Panel>
         <Panel title="Pricing" eyebrow="Current event prices" className="event-data-panel">

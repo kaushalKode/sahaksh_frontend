@@ -15,7 +15,7 @@ import {
   useVerifyResult,
 } from "../../features/events/hooks";
 import type { Result } from "../../types/api";
-import { displayName, errorMessage, formatDateTime, idOf, participantLabel } from "../../utils/format";
+import { asRecord, displayName, errorMessage, formatDateTime, idOf, participantLabel } from "../../utils/format";
 
 export default function ResultsPage() {
   const { session } = useAuth();
@@ -141,12 +141,16 @@ export default function ResultsPage() {
           {leaderboard.isLoading && <p className="muted">Loading leaderboard…</p>}
           {leaderboard.error && <p className="field-error">{errorMessage(leaderboard.error)}</p>}
           {leaderboard.data?.length ? (
-            leaderboard.data.map((row, idx) => (
+            leaderboard.data.map((row, idx) => {
+              const rc = asRecord(row.registrationCompetitionId);
+              const cat = asRecord(rc.category ?? rc.categoryId);
+              return (
               <div className="standing" key={idOf(row) || idx}>
                 <span>{String(row.rank ?? idx + 1).padStart(2, "0")}</span>
                 <div>
                   <b>{participantLabel(row.registrationCompetitionId)}</b>
                   <small>
+                    {typeof cat.name === "string" ? `${cat.name} · ` : ""}
                     Score: {row.score ?? "—"} · Points: {row.points ?? "—"}
                     {row.performance ? ` · ${row.performance}` : ""}
                   </small>
@@ -155,7 +159,8 @@ export default function ResultsPage() {
                   {row.status}
                 </StatusBadge>
               </div>
-            ))
+              );
+            })
           ) : (
             <p className="muted">No ranked results published for this competition yet.</p>
           )}
@@ -166,18 +171,19 @@ export default function ResultsPage() {
         <div className="quick-stat">
           <span>LIVE AUDIENCE AVERAGE</span>
           <strong>
-            {votes.data?.liveAudienceScores?.average ?? votes.data?.liveAudienceScores?.avg ?? "—"}
+            {votes.data?.competitionLiveAudienceScore?.average ?? "—"}
           </strong>
         </div>
         <div className="event-list">
+          {votes.data?.liveAudienceScores?.map(row => <article className="event-row" key={row._id}><div><h3>{row._id}</h3><p>Participant audience score · {row.votes} votes · total {row.total}</p></div><strong>{row.average ?? "—"}</strong></article>)}
           {votes.data?.supports?.length ? (
             votes.data.supports.map((sup, idx) => (
               <article className="event-row" key={sup.participantId ?? idx}>
                 <div>
-                  <h3>{displayName(sup.participant ?? sup, sup.participantId ?? "Athlete")}</h3>
+                  <h3>{displayName(sup.participant ?? sup, sup._id)}</h3>
                   <p>Pre-event fan supports</p>
                 </div>
-                <strong>{sup.count ?? sup.supportCount ?? 0}</strong>
+                <strong>{sup.supports}</strong>
               </article>
             ))
           ) : (

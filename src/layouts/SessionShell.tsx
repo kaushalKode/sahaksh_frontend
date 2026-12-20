@@ -4,6 +4,7 @@ import { Link, NavLink } from "react-router-dom";
 import sahakshLogo from "../assets/sahaksh-league-logo.png";
 import { useAuth } from "../features/auth/AuthProvider";
 import { hasAssignedRole, hasRole, isOwner } from "../features/auth/permissions";
+import { ScrollToTop } from "../components/ScrollToTop";
 
 export function SessionShell({ children }: PropsWithChildren) {
   const { session } = useAuth();
@@ -20,6 +21,7 @@ export function SessionShell({ children }: PropsWithChildren) {
 
   return (
     <div className="session-shell">
+      <ScrollToTop />
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>

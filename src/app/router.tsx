@@ -6,6 +6,7 @@ import {
   PublicOnly,
   RequireAdmin,
   RequireOrganizationAdmin,
+  RequireOwner,
   RequireParticipant,
   RequireSession,
   RequireVisitor,
@@ -20,7 +21,12 @@ const ResultsPage = lazy(() => import("../pages/admin/ResultsPage"));
 const ParticipantsPage = lazy(() => import("../pages/admin/ParticipantsPage"));
 const OrganizationsPage = lazy(() => import("../pages/admin/OrganizationsPage"));
 const CommercePage = lazy(() => import("../pages/admin/CommercePage"));
+const OperationsPage = lazy(() => import("../pages/admin/OperationsPage"));
+const OwnerUsersPage = lazy(() => import("../pages/admin/OwnerUsersPage"));
+const EventWorkspacePage = lazy(() => import("../pages/admin/EventWorkspacePage"));
+const EventDayPage = lazy(() => import("../pages/public/EventDayPage"));
 const LoginPage = lazy(() => import("../pages/auth/LoginPage"));
+const RegisterPage = lazy(() => import("../pages/auth/RegisterPage"));
 const AccountPage = lazy(() => import("../pages/auth/AccountPage"));
 const RecoveryPage = lazy(() => import("../pages/auth/RecoveryPage"));
 const UnauthorizedPage = lazy(() => import("../pages/auth/UnauthorizedPage"));
@@ -48,12 +54,13 @@ export const router = createBrowserRouter([
   { path: "/privacy", element: load(<PrivacyPolicyPage />) },
   { path: "/privacy-policy", element: load(<PrivacyPolicyPage />) },
   { path: "/events/:slug", element: load(<PublicEventPage />) },
+  { path: "/events/:slug/event-day", element: load(<EventDayPage />) },
   { path: "/events/:slug/competitions/:competitionId", element: load(<PublicCompetitionPage />) },
   { path: "/athletes/:participantId", element: load(<PublicParticipantPage />) },
   { path: "/join", element: load(<JoinOrganizationPage />) },
   { path: "/join/:codeOrSlug", element: load(<JoinOrganizationPage />) },
   { path: "/login", element: <PublicOnly>{load(<LoginPage />)}</PublicOnly> },
-  { path: "/register", element: <Navigate to="/join" replace /> },
+  { path: "/register", element: <PublicOnly>{load(<RegisterPage />)}</PublicOnly> },
   { path: "/forgot-password", element: <PublicOnly>{load(<RecoveryPage />)}</PublicOnly> },
   { path: "/reset-password", element: <PublicOnly>{load(<RecoveryPage />)}</PublicOnly> },
   { path: "/account", element: <RequireSession>{load(<AccountPage />)}</RequireSession> },
@@ -76,6 +83,9 @@ export const router = createBrowserRouter([
       { path: "participants", element: load(<ParticipantsPage />) },
       { path: "organizations", element: load(<OrganizationsPage />) },
       { path: "commerce", element: load(<CommercePage />) },
+      { path: "operations", element: load(<OperationsPage />) },
+      { path: "workspace", element: load(<EventWorkspacePage />) },
+      { path: "users", element: <RequireOwner>{load(<OwnerUsersPage />)}</RequireOwner> },
     ],
   },
   { path: "*", element: <Navigate to="/" replace /> },

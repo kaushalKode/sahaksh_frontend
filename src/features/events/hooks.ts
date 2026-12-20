@@ -6,7 +6,6 @@ import type {
   CompetitionInput,
   EventInput,
   EventPricingInput,
-  MediaInput,
   ParticipantInput,
   RecordPaymentInput,
   RefundInput,
@@ -64,17 +63,19 @@ export const useCreateEventAdmin = () => {
     mutationFn: async ({
       eventId,
       name,
+      username,
       email,
       phone,
       password,
     }: {
       eventId: string;
       name: string;
+      username?: string;
       email?: string;
       phone?: string;
       password: string;
     }) => {
-      const account = await authApi.register({ name, email, phone, password, role: "VISITOR" });
+      const account = await authApi.register({ name, username, email, phone, password, role: "VISITOR" });
       await eventsApi.assignAdmin(eventId, account.user.id);
       return account.user;
     },
@@ -292,12 +293,79 @@ export const useAddRegistrationCompetition = () => {
     }: {
       eventId: string;
       registrationId: string;
-      payload: { competitionId: string; categoryId?: string };
+      payload: { competitionId: string; categoryId?: string; weight?: number };
     }) => eventsApi.addRegistrationCompetition(eventId, registrationId, payload),
-    onSuccess: (_data, variables) =>
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["events", variables.eventId, "registrations", variables.registrationId, "competitions"],
-      }),
+      });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "weigh-ins"] });
+    },
+  });
+};
+
+export const useEventWeighIns = (
+  eventId?: string,
+  filters?: { weighInStatus?: string; competitionId?: string; categoryId?: string },
+) =>
+  useQuery({
+    queryKey: ["events", eventId, "weigh-ins", filters ?? {}],
+    queryFn: ({ signal }) => eventsApi.weighIns(eventId!, filters, signal),
+    enabled: Boolean(eventId),
+  });
+
+export const useFinalizeRegistrationWeighIn = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      registrationId,
+      payload,
+    }: {
+      eventId: string;
+      registrationId: string;
+      payload: {
+        weighInWeight: number;
+        categoryOverrides?: Record<string, string>;
+        overrideCategory?: boolean;
+        notes?: string;
+      };
+    }) => eventsApi.finalizeRegistrationWeighIn(eventId, registrationId, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "weigh-ins"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "registrations"] });
+      queryClient.invalidateQueries({ queryKey: ["public", "events"] });
+    },
+  });
+};
+
+export const useFinalizeEntryWeighIn = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      eventId,
+      registrationId,
+      registrationCompetitionId,
+      payload,
+    }: {
+      eventId: string;
+      registrationId: string;
+      registrationCompetitionId: string;
+      payload: {
+        weighInWeight: number;
+        categoryId?: string;
+        overrideCategory?: boolean;
+        notes?: string;
+      };
+    }) => eventsApi.finalizeEntryWeighIn(eventId, registrationId, registrationCompetitionId, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "weigh-ins"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "registrations"] });
+      queryClient.invalidateQueries({
+        queryKey: ["events", variables.eventId, "registrations", variables.registrationId, "competitions"],
+      });
+      queryClient.invalidateQueries({ queryKey: ["public", "events"] });
+    },
   });
 };
 
@@ -511,6 +579,25 @@ export const useCreatePaymentCheckout = () =>
     mutationFn: (orderId: string) => eventsApi.createPaymentCheckout(orderId),
   });
 
+export const useCreateRazorpayOrder = () =>
+  useMutation({
+    mutationFn: (orderId: string) => eventsApi.createRazorpayOrder(orderId),
+  });
+
+export const useVerifyRazorpayPayment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: Parameters<typeof eventsApi.verifyRazorpayPayment>[0]) =>
+      eventsApi.verifyRazorpayPayment(payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["orders", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["tickets", "me"] });
+      queryClient.invalidateQueries({ queryKey: ["users", "me", "events"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", variables.orderId] });
+    },
+  });
+};
+
 export const useSimulateMockPayment = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -689,39 +776,67 @@ export const useEventMedia = (eventId?: string) =>
     enabled: Boolean(eventId),
   });
 
-export const useCreateMedia = () => {
+export const useManageEventMedia = (eventId?: string, enabled = true) =>
+  useQuery({
+    queryKey: ["events", eventId, "media", "manage"],
+    queryFn: ({ signal }) => eventsApi.manageMedia(eventId!, signal),
+    enabled: Boolean(eventId) && enabled,
+  });
+
+export const useUploadEventMedia = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ eventId, payload }: { eventId: string; payload: MediaInput }) =>
-      eventsApi.createMedia(eventId, payload),
-    onSuccess: (_data, variables) =>
-      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
+    mutationFn: ({ eventId, file, fields }: { eventId: string; file: File; fields?: { title?: string; caption?: string; tags?: string[]; visibility?: "PUBLIC" | "PRIVATE" } }) =>
+      eventsApi.uploadEventMedia(eventId, file, fields),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] });
+      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media", "manage"] });
+    },
   });
 };
 
-export const useUpdateMedia = () => {
+export const useModerateMedia = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      mediaId,
-      payload,
-    }: {
-      eventId: string;
-      mediaId: string;
-      payload: Partial<MediaInput>;
-    }) => eventsApi.updateMedia(mediaId, payload),
-    onSuccess: (_data, variables) =>
-      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
+    mutationFn: ({ mediaId, status, note }: { mediaId: string; status: "PENDING" | "APPROVED" | "REJECTED"; note?: string }) =>
+      eventsApi.moderateMedia(mediaId, status, note),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+      queryClient.invalidateQueries({ queryKey: ["media", variables.mediaId] });
+    },
   });
 };
 
-export const useDeleteMedia = () => {
+export const useUploadAvatar = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ mediaId }: { eventId: string; mediaId: string }) =>
-      eventsApi.deleteMedia(mediaId),
-    onSuccess: (_data, variables) =>
-      queryClient.invalidateQueries({ queryKey: ["events", variables.eventId, "media"] }),
+    mutationFn: (file: File) => eventsApi.uploadAvatar(file),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "session"] }),
+  });
+};
+
+export const useMyMedia = (enabled = true) =>
+  useQuery({ queryKey: ["media", "me"], queryFn: ({ signal }) => eventsApi.myMedia(signal), enabled });
+
+export const useToggleMediaLike = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mediaId, liked }: { mediaId: string; liked: boolean }) => eventsApi.setMediaLike(mediaId, liked),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["media"] });
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+    },
+  });
+};
+
+export const useMediaComments = (mediaId?: string) =>
+  useQuery({ queryKey: ["media", mediaId, "comments"], queryFn: ({ signal }) => eventsApi.mediaComments(mediaId!, signal), enabled: Boolean(mediaId) });
+
+export const useCreateMediaComment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mediaId, body }: { mediaId: string; body: string }) => eventsApi.createMediaComment(mediaId, body),
+    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: ["media", variables.mediaId, "comments"] }),
   });
 };
 
@@ -793,13 +908,15 @@ export const useLiveVote = () => {
     mutationFn: ({
       eventId,
       competitionId,
+      participantId,
       voteValue,
     }: {
       eventId: string;
       competitionId: string;
+      participantId: string;
       voteValue: number;
       slug?: string;
-    }) => eventsApi.liveVote(eventId, competitionId, voteValue),
+    }) => eventsApi.liveVote(eventId, competitionId, participantId, voteValue),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["votes", "me"] });
       if (variables.slug) {

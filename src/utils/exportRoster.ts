@@ -52,7 +52,7 @@ export function exportRosterToExcel(roster: OrganizationRosterResponse) {
   const summarySheet = XLSX.utils.json_to_sheet([
     {
       Organization: roster.organization.name,
-      Slug: roster.organization.slug,
+      Name: roster.organization.name,
       "Total Participants": pRows.length,
       "Total Visitors": vRows.length,
       "Exported At": new Date().toLocaleString("en-IN"),

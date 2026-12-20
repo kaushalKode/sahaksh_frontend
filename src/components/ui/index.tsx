@@ -1,5 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type PropsWithChildren, type ReactNode } from 'react';
 import { AlertTriangle, LoaderCircle, X } from 'lucide-react';
+import sahakshLogo from '../../assets/sahaksh-league-logo.png';
 
 export function Button({ children, className = '', ...props }: PropsWithChildren<ButtonHTMLAttributes<HTMLButtonElement>>) {
   return <button className={`button ${className}`.trim()} {...props}>{children}</button>;
@@ -20,6 +21,8 @@ export function Avatar({
   size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }) {
+  console.log(name, src);
+  
   const initials = name
     .trim()
     .split(/\s+/)
@@ -82,7 +85,11 @@ export function Modal({
         aria-labelledby="modal-dialog-title"
       >
         <div className="modal-header">
-          <div>
+          <div className="modal-heading-group">
+            <div className="modal-branding">
+              <img src={sahakshLogo} alt="Sahaksh League" />
+              <span>SAHAKSH <b>LEAGUE</b></span>
+            </div>
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
             <h2 id="modal-dialog-title">{title}</h2>
           </div>

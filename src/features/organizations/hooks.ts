@@ -38,8 +38,19 @@ export const useUpdateOrganization = () => {
       payload,
     }: {
       organizationId: string;
-      payload: Partial<Pick<Organization, "name" | "slug" | "type" | "contactEmail" | "contactPhone" | "status">>;
+      payload: Partial<Pick<Organization, "name" | "slug" | "type" | "contactEmail" | "contactPhone" | "facebookUrl" | "instagramUrl" | "whatsappNumber" | "googleMapsUrl" | "address" | "status">>;
     }) => organizationsApi.update(organizationId, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: organizationKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId] });
+    },
+  });
+};
+
+export const useUploadOrganizationLogo = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ organizationId, file }: { organizationId: string; file: File }) => eventsApi.uploadOrganizationLogo(organizationId, file),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
       queryClient.invalidateQueries({ queryKey: ["organizations", variables.organizationId] });
@@ -63,7 +74,7 @@ export const useCreateOrganizationWithAdmin = () => {
       admin,
     }: {
       organization: Omit<OrganizationInput, "orgAdminUserId">;
-      admin: { name: string; email?: string; phone?: string; password: string };
+      admin: { name: string; username?: string; email?: string; phone?: string; password: string };
     }) => {
       const account = await authApi.register({ ...admin, role: "VISITOR" });
       return organizationsApi.create({ ...organization, orgAdminUserId: account.user.id });
@@ -201,6 +212,9 @@ export type OrgUserCreateInput = {
   weight?: number;
   avatarUrl?: string;
   bio?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  whatsappNumber?: string;
   email?: string;
   phone?: string;
   password: string;
@@ -249,6 +263,7 @@ export const useCreateAndRegisterParticipant = () => {
         const regResult = await organizationsApi.registerParticipant(organizationId, {
           eventId,
           participantId: idOf(participant),
+          weight: user.weight,
           competitionEntries: competitionIds.map((competitionId) => ({ competitionId })),
         });
         registration = regResult.registration;

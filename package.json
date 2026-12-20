@@ -12,6 +12,7 @@
     "@hookform/resolvers": "^4.1.0",
     "@tanstack/react-query": "^5.66.8",
     "axios": "^1.8.4",
+    "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.468.0",

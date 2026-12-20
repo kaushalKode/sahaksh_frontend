@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ExternalLink, MapPin, Save, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import { QrTicketPass } from "../../components/QrCodeCard";
@@ -10,9 +10,19 @@ import {
   useMyTickets,
   useParticipantEvents,
   useParticipantStats,
+  useUploadAvatar,
 } from "../../features/events/hooks";
 import { SessionShell } from "../../layouts/SessionShell";
-import { asRecord, errorMessage, formatDateTime, idOf } from "../../utils/format";
+import type { RegistrationCompetition } from "../../types/api";
+import {
+  asRecord,
+  errorMessage,
+  formatDateTime,
+  formatWeightRange,
+  idOf,
+  weighInStatusLabel,
+} from "../../utils/format";
+import { BIO_CHAR_LIMIT, charCount, limitChars } from "../../utils/textLimits";
 
 function venueLabel(event?: {
   venue?: string | { name?: string | null; address?: string | null; city?: string | null } | null;
@@ -38,6 +48,7 @@ export default function ParticipantPortalPage() {
   const statsQuery = useParticipantStats(participantId || undefined);
   const eventsQuery = useParticipantEvents(participantId || undefined);
   const ticketsQuery = useMyTickets();
+  const uploadAvatar = useUploadAvatar();
 
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
@@ -45,6 +56,23 @@ export default function ParticipantPortalPage() {
   const [weight, setWeight] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [bio, setBio] = useState("");
+  const [facebookUrl, setFacebookUrl] = useState("");
+  const [instagramUrl, setInstagramUrl] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [groupByCategory, setGroupByCategory] = useState(true);
+
+  const categoryOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    (eventsQuery.data ?? []).forEach((reg) => {
+      reg.competitions?.forEach((entry) => {
+        if (entry.category?.name) {
+          map.set(entry.category.name, formatWeightRange(entry.category));
+        }
+      });
+    });
+    return Array.from(map.entries()).map(([name, range]) => ({ name, range }));
+  }, [eventsQuery.data]);
 
   useEffect(() => {
     if (session?.user) {
@@ -53,7 +81,10 @@ export default function ParticipantPortalPage() {
       setAge(session.user.age ? String(session.user.age) : "");
       setWeight(session.user.weight ? String(session.user.weight) : "");
       setAvatarUrl(session.user.avatarUrl ?? "");
-      setBio(session.user.bio ?? "");
+      setBio(limitChars(session.user.bio ?? "", BIO_CHAR_LIMIT));
+      setFacebookUrl(session.user.facebookUrl ?? "");
+      setInstagramUrl(session.user.instagramUrl ?? "");
+      setWhatsappNumber(session.user.whatsappNumber ?? "");
     }
   }, [session?.user]);
 
@@ -151,8 +182,10 @@ export default function ParticipantPortalPage() {
                   username: username.trim() || undefined,
                   age: age ? Number(age) : undefined,
                   weight: weight ? Number(weight) : undefined,
-                  avatarUrl: avatarUrl.trim() || undefined,
-                  bio: bio.trim() || undefined,
+                  bio: limitChars(bio.trim(), BIO_CHAR_LIMIT) || undefined,
+                  facebookUrl: facebookUrl.trim() || undefined,
+                  instagramUrl: instagramUrl.trim() || undefined,
+                  whatsappNumber: whatsappNumber.trim() || undefined,
                 });
               }}
             >
@@ -183,24 +216,29 @@ export default function ParticipantPortalPage() {
                 />
               </label>
               <label className="full-span">
-                DP / Avatar URL
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://..."
-                />
+                Display picture
+                <input className="file-input" type="file" accept="image/*" disabled={uploadAvatar.isPending} onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadAvatar.mutate(file);
+                }} />
+                <small className="muted">Image files up to 10 MB.</small>
+                {uploadAvatar.error && <small className="field-error" role="alert">{errorMessage(uploadAvatar.error)}</small>}
+                {uploadAvatar.isSuccess && <small className="success-message" role="status">Display picture uploaded.</small>}
               </label>
               <label className="full-span">
                 Bio
                 <textarea
                   rows={3}
-                  maxLength={1000}
+                  maxLength={BIO_CHAR_LIMIT}
                   value={bio}
-                  onChange={(e) => setBio(e.target.value)}
+                  onChange={(e) => setBio(limitChars(e.target.value, BIO_CHAR_LIMIT))}
                   placeholder="Your lifting PRs, gym, training bio…"
                 />
+                <small className="muted">{charCount(bio)}/{BIO_CHAR_LIMIT} characters</small>
               </label>
+              <label>Facebook profile URL<input type="url" value={facebookUrl} onChange={(e) => setFacebookUrl(e.target.value)} placeholder="https://facebook.com/…" /></label>
+              <label>Instagram profile URL<input type="url" value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} placeholder="https://instagram.com/…" /></label>
+              <label>WhatsApp number<input type="tel" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="+91…" /></label>
               {updateProfile.error && (
                 <p className="field-error" role="alert">
                   {errorMessage(updateProfile.error)}
@@ -260,6 +298,47 @@ export default function ParticipantPortalPage() {
           eyebrow="Schedule, venue & procedures"
           className="full-span"
         >
+          <p className="muted" style={{ marginBottom: 12 }}>
+            <strong>Weigh-in notice:</strong> Final category will be labeled at the time of weigh-in by organisers.
+            Validated entries display <b>Category Validated</b> once organisers complete weigh-in.
+          </p>
+
+          {categoryOptions.length > 0 && (
+            <div className="roster-toolbar" style={{ marginBottom: 14 }}>
+              <div className="filter-pills" role="tablist" aria-label="Filter your entries by category">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={categoryFilter === "ALL"}
+                  className={`filter-pill ${categoryFilter === "ALL" ? "active" : ""}`}
+                  onClick={() => setCategoryFilter("ALL")}
+                >
+                  All Categories
+                </button>
+                {categoryOptions.map((cat) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    key={cat.name}
+                    aria-selected={categoryFilter === cat.name}
+                    className={`filter-pill ${categoryFilter === cat.name ? "active" : ""}`}
+                    onClick={() => setCategoryFilter(cat.name)}
+                  >
+                    {cat.name} ({cat.range})
+                  </button>
+                ))}
+              </div>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={groupByCategory}
+                  onChange={(e) => setGroupByCategory(e.target.checked)}
+                />
+                Group by category
+              </label>
+            </div>
+          )}
+
           <div className="event-list" style={{ maxHeight: "none" }}>
             {eventsQuery.isLoading && <p className="muted">Loading registered events…</p>}
             {eventsQuery.data?.length ? (
@@ -267,6 +346,67 @@ export default function ParticipantPortalPage() {
                 const ev = typeof reg.event === "object" && reg.event ? reg.event : undefined;
                 const eo = asRecord(reg.eventOrganization);
                 const org = asRecord(eo.organization);
+                const filteredEntries = (reg.competitions ?? []).filter((entry) =>
+                  categoryFilter === "ALL" ? true : entry.category?.name === categoryFilter,
+                );
+
+                const renderEntryRow = (entry: RegistrationCompetition) => {
+                  const comp = entry.competition;
+                  const validated = entry.weighInStatus === "FINALIZED";
+                  return (
+                    <article className="event-row" key={idOf(entry)}>
+                      <div>
+                        <div className="row-actions" style={{ justifyContent: "flex-start", gap: 8, marginBottom: 4 }}>
+                          <h3 style={{ margin: 0 }}>
+                            <Trophy size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
+                            {comp?.name ?? "Competition"}
+                          </h3>
+                          <StatusBadge tone={entry.category ? "info" : "neutral"}>
+                            {entry.category
+                              ? `${entry.category.name} (${formatWeightRange(entry.category)})`
+                              : "Uncategorized"}
+                          </StatusBadge>
+                          <StatusBadge tone={validated ? "success" : "warning"}>
+                            {weighInStatusLabel(entry.weighInStatus)}
+                          </StatusBadge>
+                        </div>
+                        <p className="muted">
+                          {comp?.type ?? "FITNESS"} · Entry: {entry.status}
+                          {entry.registeredWeight !== null && entry.registeredWeight !== undefined
+                            ? ` · Registered weight: ${entry.registeredWeight} kg`
+                            : ""}
+                          {entry.weighInWeight !== null && entry.weighInWeight !== undefined
+                            ? ` · Official weigh-in: ${entry.weighInWeight} kg`
+                            : ""}
+                        </p>
+                        <p style={{ marginTop: 4 }}>
+                          <b>Rules / Procedure:</b>{" "}
+                          {comp?.rules || "Standard competition rules apply at the venue."}
+                        </p>
+                      </div>
+                      {ev?.slug && comp?.id && (
+                        <Link className="button secondary" to={`/events/${ev.slug}/competitions/${comp.id}`}>
+                          View competition
+                        </Link>
+                      )}
+                    </article>
+                  );
+                };
+
+                const groupedEntries = new Map<string, { label: string; range: string; items: RegistrationCompetition[] }>();
+                if (groupByCategory) {
+                  filteredEntries.forEach((entry) => {
+                    const key = entry.category?.name ?? "__UNCATEGORIZED__";
+                    const existing = groupedEntries.get(key) ?? {
+                      label: entry.category?.name ?? "Uncategorized",
+                      range: entry.category ? formatWeightRange(entry.category) : "Open / No weight limit",
+                      items: [],
+                    };
+                    existing.items.push(entry);
+                    groupedEntries.set(key, existing);
+                  });
+                }
+
                 return (
                   <article className="panel" key={idOf(reg)} style={{ padding: 16 }}>
                     <div className="row-actions" style={{ justifyContent: "space-between", width: "100%" }}>
@@ -289,35 +429,24 @@ export default function ParticipantPortalPage() {
                       </p>
                     )}
                     <div className="event-list" style={{ marginTop: 12 }}>
-                      {reg.competitions?.length ? (
-                        reg.competitions.map((entry) => {
-                          const comp = entry.competition;
-                          return (
-                            <article className="event-row" key={idOf(entry)}>
-                              <div>
-                                <h3>
-                                  <Trophy size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
-                                  {comp?.name ?? "Competition"}
-                                  {entry.category?.name ? ` (${entry.category.name})` : ""}
-                                </h3>
-                                <p className="muted">
-                                  {comp?.type ?? "FITNESS"} · Entry: {entry.status}
-                                </p>
-                                <p style={{ marginTop: 4 }}>
-                                  <b>Rules / Procedure:</b>{" "}
-                                  {comp?.rules || "Standard competition rules apply at the venue."}
-                                </p>
+                      {filteredEntries.length ? (
+                        groupByCategory ? (
+                          Array.from(groupedEntries.entries()).map(([groupKey, group]) => (
+                            <div className="category-group-block" key={groupKey}>
+                              <div className="category-group-head">
+                                <strong>{group.label}</strong>
+                                <span className="muted">
+                                  {group.range} · {group.items.length} entry(s)
+                                </span>
                               </div>
-                              {ev?.slug && comp?.id && (
-                                <Link className="button secondary" to={`/events/${ev.slug}/competitions/${comp.id}`}>
-                                  View competition
-                                </Link>
-                              )}
-                            </article>
-                          );
-                        })
+                              {group.items.map(renderEntryRow)}
+                            </div>
+                          ))
+                        ) : (
+                          filteredEntries.map(renderEntryRow)
+                        )
                       ) : (
-                        <p className="muted">No competition entries attached yet.</p>
+                        <p className="muted">No competition entries match this category filter.</p>
                       )}
                     </div>
                   </article>

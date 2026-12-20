@@ -1,6 +1,7 @@
 import { ArrowRight, QrCode, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import heroAthletesImg from "../../assets/hero-athletes.jpg";
+import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { PublicLayout } from "../../components/PublicLayout";
 import { SahakshBrandSections } from "../../components/SahakshBrandSections";
 import { aboutContent, sahakshBrand } from "../../content/sahakshContent";
@@ -36,7 +37,12 @@ export default function PublicAboutPage() {
 
           <aside className="hero-board" aria-label="Brand positioning">
             <p className="eyebrow">Platform Positioning</p>
-            <strong>{sahakshBrand.taglineSlash}</strong>
+            <div className="event-link-title">
+              <strong>{sahakshBrand.taglineSlash}</strong>
+              <Link className="event-link-logo" to="/" aria-label="Sahaksh League home">
+                <img src={sahakshLogo} alt="Sahaksh League" />
+              </Link>
+            </div>
             <p className="muted" style={{ marginBottom: 16 }}>
               {sahakshBrand.positioning}
             </p>

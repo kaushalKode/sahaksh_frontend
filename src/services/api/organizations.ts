@@ -5,6 +5,7 @@ import type {
   EventPricing,
   EventRegistration,
   Organization,
+  OrganizationDirectorySummary,
   OrganizationAnalytics,
   OrganizationInput,
   OrganizationInvite,
@@ -19,14 +20,16 @@ import { collectionFrom } from "./events";
 
 export const organizationsApi = {
   create: (payload: OrganizationInput) =>
-    api.post<Organization>("/organizations", payload).then((response) => response.data),
+    api.post<{ organization: Organization; eventOrganization: EventOrganization; orgAdminAssignment: unknown; membership: OrganizationMember }>("/organizations", payload).then((response) => response.data),
   list: (signal?: AbortSignal) =>
     api.get<unknown>("/organizations", { signal }).then((response) => collectionFrom<Organization>(response.data, "organizations")),
+  directorySummary: (signal?: AbortSignal) =>
+    api.get<unknown>("/organizations/directory-summary", { signal }).then((response) => collectionFrom<OrganizationDirectorySummary>(response.data, "organizations")),
   get: (organizationId: string, signal?: AbortSignal) =>
     api.get<Organization>(`/organizations/${organizationId}`, { signal }).then((response) => response.data),
   update: (
     organizationId: string,
-    payload: Partial<Pick<Organization, "name" | "slug" | "type" | "contactEmail" | "contactPhone" | "status">>,
+    payload: Partial<Pick<Organization, "name" | "slug" | "type" | "contactEmail" | "contactPhone" | "facebookUrl" | "instagramUrl" | "whatsappNumber" | "googleMapsUrl" | "address" | "status">>,
   ) =>
     api.patch<Organization>(`/organizations/${organizationId}`, payload).then((response) => response.data),
   createUser: (
@@ -38,6 +41,9 @@ export const organizationsApi = {
       weight?: number;
       avatarUrl?: string;
       bio?: string;
+      facebookUrl?: string;
+      instagramUrl?: string;
+      whatsappNumber?: string;
       email?: string;
       phone?: string;
       password: string;
@@ -84,7 +90,12 @@ export const organizationsApi = {
       .then((response) => collectionFrom<EventPricing>(response.data, "pricing", "prices")),
   registerParticipant: (
     organizationId: string,
-    payload: { eventId: string; participantId: string; competitionEntries: Array<{ competitionId: string }> },
+    payload: {
+      eventId: string;
+      participantId: string;
+      weight?: number;
+      competitionEntries: Array<{ competitionId: string; categoryId?: string }>;
+    },
   ) =>
     api
       .post<{ registration: EventRegistration; competitionEntries: RegistrationCompetition[] }>(

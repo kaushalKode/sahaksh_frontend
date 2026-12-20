@@ -1,26 +1,40 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, CreditCard, QrCode, RotateCcw, XCircle } from "lucide-react";
+import { CreditCard, QrCode, RotateCcw } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { PublicLayout } from "../../components/PublicLayout";
+import { PublicSocialLinks } from "../../components/PublicSocialLinks";
 import { QrTicketPass } from "../../components/QrCodeCard";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthProvider";
+import { authApi } from "../../features/auth/auth";
 import {
-  useCreatePaymentCheckout,
+  useCreateRazorpayOrder,
   usePublicOrganization,
-  useSimulateMockPayment,
+  useVerifyRazorpayPayment,
 } from "../../features/events/hooks";
 import { eventsApi } from "../../services/api/events";
-import type { CheckoutSession, MockPaymentResult, OrgJoinRegisterResponse } from "../../types/api";
-import { errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
+import type { OrgJoinRegisterResponse, RazorpayOrder, RazorpayVerificationResult } from "../../types/api";
+import {
+  errorMessage,
+  duplicateFieldLabel,
+  formatCurrency,
+  formatDateTime,
+  formatWeightRange,
+  idOf,
+  matchCategoryForWeight,
+  weighInStatusLabel,
+} from "../../utils/format";
+
+const BIO_CHARACTER_LIMIT = 280;
 
 export default function JoinOrganizationPage() {
   const { codeOrSlug } = useParams();
   const [searchParams] = useSearchParams();
   const preselectedEventId = searchParams.get("eventId") ?? "";
   const navigate = useNavigate();
-  const { startSession } = useAuth();
+  const { startSession, clearSession } = useAuth();
+  const previousToken = useMemo(() => localStorage.getItem("event-platform-token"), []);
 
   const [lookupInput, setLookupInput] = useState(codeOrSlug ?? "");
   const activeCode = codeOrSlug ?? "";
@@ -32,6 +46,10 @@ export default function JoinOrganizationPage() {
   const [age, setAge] = useState("");
   const [weight, setWeight] = useState("");
   const [email, setEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailVerificationId, setEmailVerificationId] = useState("");
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [emailVerificationMessage, setEmailVerificationMessage] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [bio, setBio] = useState("");
@@ -40,12 +58,26 @@ export default function JoinOrganizationPage() {
   const [ticketQuantity, setTicketQuantity] = useState(1);
 
   const [registrationResult, setRegistrationResult] = useState<OrgJoinRegisterResponse | null>(null);
-  const [checkoutSession, setCheckoutSession] = useState<CheckoutSession | null>(null);
-  const [paymentResult, setPaymentResult] = useState<MockPaymentResult | null>(null);
-  const [failureReason, setFailureReason] = useState("Simulated payment declined");
+  const [razorpayOrder, setRazorpayOrder] = useState<RazorpayOrder | null>(null);
+  const [paymentResult, setPaymentResult] = useState<RazorpayVerificationResult | null>(null);
+  const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
 
-  const createCheckout = useCreatePaymentCheckout();
-  const simulatePayment = useSimulateMockPayment();
+  const createCheckout = useCreateRazorpayOrder();
+  const verifyPayment = useVerifyRazorpayPayment();
+  const requestEmailCode = useMutation({
+    mutationFn: () => authApi.requestEmailCode(email.trim()),
+    onSuccess: (result) => {
+      setEmailVerificationId(result.verificationId);
+      setEmailVerificationMessage("Verification code sent. It expires in 5 minutes.");
+    },
+  });
+  const verifyEmailCode = useMutation({
+    mutationFn: () => authApi.verifyEmailCode({ verificationId: emailVerificationId, code: emailCode.trim() }),
+    onSuccess: (result) => {
+      setEmailVerified(result.verified);
+      setEmailVerificationMessage(result.verified ? "Email verified." : "The verification code is invalid.");
+    },
+  });
 
   const registerMutation = useMutation({
     mutationFn: (payload: Parameters<typeof eventsApi.publicOrganizationRegister>[1]) =>
@@ -53,8 +85,8 @@ export default function JoinOrganizationPage() {
     onSuccess: async (res) => {
       startSession(res.token);
       setRegistrationResult(res);
-      const checkoutRes = await createCheckout.mutateAsync(idOf(res.order));
-      setCheckoutSession(checkoutRes.checkout);
+      const checkoutOrder = await createCheckout.mutateAsync(idOf(res.order));
+      setRazorpayOrder(checkoutOrder);
     },
   });
 
@@ -65,6 +97,14 @@ export default function JoinOrganizationPage() {
       setEventId(idOf((matched || orgQuery.data.events[0]).event));
     }
   }, [eventId, orgQuery.data, preselectedEventId]);
+
+  useEffect(() => {
+    if (!registerMutation.error) return;
+    const field = duplicateFieldLabel(registerMutation.error);
+    if (!field) return;
+    const inputName = field === "mobile number" ? "phone" : field;
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(`input[name="${inputName}"]`)?.focus(), 0);
+  }, [registerMutation.error]);
 
   const selectedEventEntry = useMemo(
     () => orgQuery.data?.events.find((e) => idOf(e.event) === eventId),
@@ -96,13 +136,18 @@ export default function JoinOrganizationPage() {
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventId) return;
+    if (!emailVerified || !emailVerificationId) {
+      setEmailVerificationMessage("Verify your email before continuing to payment.");
+      return;
+    }
     registerMutation.mutate({
       role,
       name: name.trim(),
       username: username.trim(),
       age: Number(age),
       weight: Number(weight),
-      email: email.trim() || undefined,
+      email: email.trim(),
+      emailVerificationId,
       phone: phone.trim() || undefined,
       password,
       bio: bio.trim() || undefined,
@@ -112,19 +157,64 @@ export default function JoinOrganizationPage() {
     });
   };
 
-  const handleSimulate = (outcome: "CAPTURED" | "FAILED") => {
-    if (!registrationResult || !checkoutSession) return;
-    simulatePayment.mutate(
-      {
-        orderId: idOf(registrationResult.order),
-        providerPaymentId: checkoutSession.providerPaymentId,
-        outcome,
-        failureReason: outcome === "FAILED" ? failureReason.trim() || "Simulated payment declined" : undefined,
-        eventId: idOf(registrationResult.order.eventId),
-        organizationId: registrationResult.organization.id,
+  const handlePay = () => {
+    if (!registrationResult || !razorpayOrder) return;
+    const Razorpay = window.Razorpay;
+    const key = import.meta.env.VITE_RAZORPAY_KEY_ID || razorpayOrder.key_id;
+    if (!Razorpay || !key) {
+      setPaymentMessage("Payment checkout is unavailable. Please refresh and try again.");
+      return;
+    }
+
+    setPaymentMessage(null);
+    const discardUnpaidSession = () => {
+      if (previousToken) startSession(previousToken);
+      else clearSession();
+    };
+    const checkout = new Razorpay({
+      key,
+      amount: razorpayOrder.amount,
+      currency: razorpayOrder.currency,
+      name: "Sahaksh League",
+      description: "Event registration",
+      order_id: razorpayOrder.order_id,
+      prefill: {
+        name: registrationResult.user.name,
+        email: registrationResult.user.email ?? undefined,
+        contact: registrationResult.user.phone ?? undefined,
       },
-      { onSuccess: (res) => setPaymentResult(res) },
-    );
+      theme: { color: "#f4b400" },
+      handler: async (response) => {
+        try {
+          const result = await verifyPayment.mutateAsync({
+            orderId: idOf(registrationResult.order),
+            ...response,
+          });
+          if (!result.verified) throw new Error("Payment verification failed.");
+          setPaymentResult(result);
+          setPaymentMessage(null);
+        } catch (error) {
+          setPaymentMessage(errorMessage(error, "Payment verification failed. Please contact support if you were charged."));
+        }
+      },
+      modal: {
+        ondismiss: () => {
+          discardUnpaidSession();
+          setRegistrationResult(null);
+          setRazorpayOrder(null);
+          setPaymentResult(null);
+          setPaymentMessage("Payment cancelled. No ticket was issued. You can restart registration when ready.");
+        },
+      },
+    });
+    checkout.on("payment.failed", (event) => {
+      discardUnpaidSession();
+      setRegistrationResult(null);
+      setRazorpayOrder(null);
+      setPaymentResult(null);
+      setPaymentMessage(event.error?.description || "Payment failed. Please try again.");
+    });
+    checkout.open();
   };
 
   const handleRetryCheckout = () => {
@@ -132,8 +222,8 @@ export default function JoinOrganizationPage() {
     createCheckout.mutate(idOf(registrationResult.order), {
       onSuccess: (res) => {
         setPaymentResult(null);
-        simulatePayment.reset();
-        setCheckoutSession(res.checkout);
+        setPaymentMessage(null);
+        setRazorpayOrder(res);
       },
     });
   };
@@ -154,8 +244,10 @@ export default function JoinOrganizationPage() {
           </p>
         </header>
 
+        {orgQuery.data && <div className="public-organization-contact"><PublicSocialLinks {...orgQuery.data.organization} /></div>}
+
         {!activeCode && (
-          <Panel title="Enter organization code or slug" eyebrow="Step 1">
+          <Panel title="Enter organization code or name" eyebrow="Step 1">
             <form
               className="form-grid"
               onSubmit={(e) => {
@@ -164,7 +256,7 @@ export default function JoinOrganizationPage() {
               }}
             >
               <label>
-                Organization invite code or slug
+                Organization invite code or name
                 <input
                   value={lookupInput}
                   onChange={(e) => setLookupInput(e.target.value)}
@@ -227,6 +319,7 @@ export default function JoinOrganizationPage() {
               <label>
                 Unique username
                 <input
+                  name="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))}
                   placeholder="e.g. rohan_99"
@@ -260,11 +353,62 @@ export default function JoinOrganizationPage() {
               </label>
               <label>
                 Email
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <input
+                  name="email"
+                  type="email"
+                  value={email}
+                  required
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setEmailVerified(false);
+                    setEmailVerificationId("");
+                    setEmailCode("");
+                    setEmailVerificationMessage("");
+                  }}
+                />
+                <div className="form-actions">
+                  <Button
+                    type="button"
+                    className="secondary"
+                    disabled={!email.trim() || requestEmailCode.isPending || emailVerified}
+                    onClick={() => requestEmailCode.mutate()}
+                  >
+                    {requestEmailCode.isPending ? "Sending code…" : emailVerificationId ? "Resend code" : "Send verification code"}
+                  </Button>
+                </div>
+                {emailVerificationId && !emailVerified && (
+                  <div className="form-inline-two">
+                    <label>
+                      Email verification code
+                      <input
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        value={emailCode}
+                        onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="6-digit code"
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      disabled={emailCode.length !== 6 || verifyEmailCode.isPending}
+                      onClick={() => verifyEmailCode.mutate()}
+                    >
+                      {verifyEmailCode.isPending ? "Verifying…" : "Verify email"}
+                    </Button>
+                  </div>
+                )}
+                {emailVerificationMessage && (
+                  <small className={emailVerified ? "success-message" : "field-hint"}>{emailVerificationMessage}</small>
+                )}
+                {(requestEmailCode.error || verifyEmailCode.error) && (
+                  <small className="field-error" role="alert">
+                    {errorMessage(requestEmailCode.error ?? verifyEmailCode.error, "Unable to verify this email.")}
+                  </small>
+                )}
               </label>
               <label>
                 Phone
-                <input value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <input name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </label>
               <label>
                 Password (min 8 chars)
@@ -282,7 +426,9 @@ export default function JoinOrganizationPage() {
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Training focus, category, etc."
+                  maxLength={BIO_CHARACTER_LIMIT}
                 />
+                <small className="field-hint bio-counter">{bio.length}/{BIO_CHARACTER_LIMIT} characters</small>
               </label>
 
               {role === "PARTICIPANT" && selectedEvent && (
@@ -292,6 +438,11 @@ export default function JoinOrganizationPage() {
                     {selectedEvent.competitions?.length ? (
                       selectedEvent.competitions.map((comp) => {
                         const cId = idOf(comp);
+                        const parsedWeight = weight.trim() ? Number(weight) : undefined;
+                        const matchedCat =
+                          parsedWeight !== undefined && Number.isFinite(parsedWeight)
+                            ? matchCategoryForWeight(comp.categories, parsedWeight)
+                            : undefined;
                         return (
                           <label className="competition-option" key={cId}>
                             <input
@@ -299,7 +450,18 @@ export default function JoinOrganizationPage() {
                               checked={selectedCompetitions.includes(cId)}
                               onChange={() => toggleCompetition(cId)}
                             />
-                            <span>{comp.name}</span>
+                            <span>
+                              {comp.name}
+                              {matchedCat ? (
+                                <small style={{ display: "block", color: "var(--accent)" }}>
+                                  Provisional category: {matchedCat.name} ({formatWeightRange(matchedCat)})
+                                </small>
+                              ) : comp.categories?.length ? (
+                                <small style={{ display: "block" }}>
+                                  Enter weight to preview matching category ({comp.categories.length} weight classes)
+                                </small>
+                              ) : null}
+                            </span>
                             <small>{comp.type}</small>
                           </label>
                         );
@@ -308,6 +470,10 @@ export default function JoinOrganizationPage() {
                       <p className="muted">No competitions available for this event.</p>
                     )}
                   </fieldset>
+                  <p className="muted" style={{ margin: "0 0 8px" }}>
+                    <strong>Weigh-in notice:</strong> Final category will be labeled at the time of weigh-in by
+                    organisers.
+                  </p>
                   <div className="price-preview">
                     <b>Registration fee</b>
                     {estimatedTotal !== null ? (
@@ -360,6 +526,7 @@ export default function JoinOrganizationPage() {
                   createCheckout.isPending ||
                   !eventId ||
                   (!email.trim() && !phone.trim()) ||
+                  !emailVerified ||
                   (role === "PARTICIPANT" && (selectedCompetitions.length === 0 || !participantPricingReady)) ||
                   (role === "VISITOR" && !visitorPricingReady)
                 }
@@ -371,7 +538,7 @@ export default function JoinOrganizationPage() {
           </Panel>
         )}
 
-        {registrationResult && checkoutSession && (
+        {registrationResult && razorpayOrder && (
           <Panel title="Complete payment to activate & issue QR ticket" eyebrow="Step 2 · Payment gateway">
             <div className="form-grid">
               <div className="quick-stat">
@@ -380,40 +547,48 @@ export default function JoinOrganizationPage() {
                   {registrationResult.order.orderNo ?? idOf(registrationResult.order)}
                 </span>
                 <StatusBadge
-                  tone={
-                    paymentResult?.payment.status === "CAPTURED"
-                      ? "success"
-                      : paymentResult?.payment.status === "FAILED"
-                        ? "live"
-                        : "warning"
-                  }
+                  tone={paymentResult?.payment.status === "CAPTURED" ? "success" : "warning"}
                 >
-                  {paymentResult?.payment.status === "CAPTURED"
-                    ? "PAID"
-                    : paymentResult?.payment.status === "FAILED"
-                      ? "FAILED"
-                      : "PENDING"}
+                  {paymentResult?.payment.status === "CAPTURED" ? "PAID" : "PENDING"}
                 </StatusBadge>
               </div>
 
-              <div className="price-preview">
-                <b>Order summary</b>
+              <div className="price-preview order-summary">
+                <b>Order summary · payment details</b>
                 <span>Account: {registrationResult.user.name} (@{registrationResult.user.username})</span>
                 <span>Weight: {registrationResult.user.weight} kg · Age: {registrationResult.user.age}</span>
+                {registrationResult.competitionEntries?.length ? (
+                  <>
+                    <b>Assigned competitions &amp; provisional categories</b>
+                    {registrationResult.competitionEntries.map((entry) => {
+                      const compObj =
+                        typeof entry.competition === "object" && entry.competition ? entry.competition : undefined;
+                      return (
+                        <span key={idOf(entry)}>
+                          {compObj?.name ?? "Competition"}:{" "}
+                          {entry.category
+                            ? `${entry.category.name} (${formatWeightRange(entry.category)})`
+                            : "Standard / Uncategorized"}{" "}
+                          · {weighInStatusLabel(entry.weighInStatus)}
+                        </span>
+                      );
+                    })}
+                    <small className="muted">
+                      Final category will be labeled at the time of weigh-in by organisers.
+                    </small>
+                  </>
+                ) : null}
                 <span>
-                  Amount due: {formatCurrency(checkoutSession.amount, checkoutSession.currency)}
+                  Amount due: {formatCurrency(razorpayOrder.amount / 100, razorpayOrder.currency)}
                 </span>
               </div>
 
               {paymentResult?.payment.status !== "CAPTURED" && (
                 <>
-                  <label>
-                    Failure reason (for failure test)
-                    <input value={failureReason} onChange={(e) => setFailureReason(e.target.value)} />
-                  </label>
-                  {(simulatePayment.error || createCheckout.error) && (
+                  {paymentMessage && <p className="field-error" role="alert">{paymentMessage}</p>}
+                  {(verifyPayment.error || createCheckout.error) && (
                     <p className="field-error" role="alert">
-                      {errorMessage(simulatePayment.error ?? createCheckout.error)}
+                      {errorMessage(verifyPayment.error ?? createCheckout.error)}
                     </p>
                   )}
                   <div className="form-actions">
@@ -421,19 +596,19 @@ export default function JoinOrganizationPage() {
                       <>
                         <Button
                           type="button"
-                          disabled={simulatePayment.isPending}
-                          onClick={() => handleSimulate("CAPTURED")}
+                          disabled={verifyPayment.isPending}
+                          onClick={handlePay}
                         >
-                          <CheckCircle2 size={15} />{" "}
-                          {simulatePayment.isPending ? "Processing…" : "Simulate payment success"}
+                          <CreditCard size={15} />{" "}
+                          {verifyPayment.isPending ? "Verifying payment..." : "Pay with Razorpay"}
                         </Button>
                         <Button
                           type="button"
                           className="secondary"
-                          disabled={simulatePayment.isPending}
-                          onClick={() => handleSimulate("FAILED")}
+                          disabled={verifyPayment.isPending}
+                          onClick={handleRetryCheckout}
                         >
-                          <XCircle size={15} /> Simulate failure
+                          <RotateCcw size={15} /> Refresh payment order
                         </Button>
                       </>
                     ) : (
@@ -449,8 +624,27 @@ export default function JoinOrganizationPage() {
                 <>
                   <p className="success-message" role="status">
                     Payment captured at {formatDateTime(paymentResult.payment.verifiedAt)}! You are registered under{" "}
-                    {registrationResult.organization.name}.
+                    {registrationResult.organization.name}. Final category will be labeled at the time of weigh-in by
+                    organisers.
                   </p>
+                  {registrationResult.competitionEntries?.length ? (
+                    <div className="price-preview">
+                      <b>Your registered competitions &amp; categories</b>
+                      {registrationResult.competitionEntries.map((entry) => {
+                        const compObj =
+                          typeof entry.competition === "object" && entry.competition ? entry.competition : undefined;
+                        return (
+                          <span key={idOf(entry)}>
+                            {compObj?.name ?? "Competition"}:{" "}
+                            {entry.category
+                              ? `${entry.category.name} (${formatWeightRange(entry.category)})`
+                              : "Uncategorized"}{" "}
+                            · {weighInStatusLabel(entry.weighInStatus)}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                   {paymentResult.tickets?.length ? (
                     <div className="ticket-pass-grid">
                       {paymentResult.tickets.map((t) => (
@@ -465,6 +659,10 @@ export default function JoinOrganizationPage() {
                   </div>
                 </>
               )}
+              <p className="muted payment-help">
+                Payment issue or amount debited without a ticket?{" "}
+                <a href="mailto:info@sahaksh.com?subject=Payment%20help%20-%20Sahaksh%20League">Email support</a> with your order number.
+              </p>
             </div>
           </Panel>
         )}

@@ -1,13 +1,31 @@
-import { useState } from "react";
-import { ArrowRight, CalendarDays, Flame, MapPin, QrCode, Trophy, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Flame, Images, MapPin, QrCode, Trophy, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useMemo } from "react";
 import heroAthletesImg from "../../assets/hero-athletes.jpg";
+import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { PublicLayout } from "../../components/PublicLayout";
 import { SahakshBrandSections } from "../../components/SahakshBrandSections";
-import { Button, StatusBadge } from "../../components/ui";
+import { Avatar, Modal, StatusBadge } from "../../components/ui";
+import { EventMediaGallery } from "../../components/EventMediaGallery";
+import { useAuth } from "../../features/auth/AuthProvider";
+import { isEventAdmin } from "../../features/auth/permissions";
 import { aboutContent, sahakshBrand } from "../../content/sahakshContent";
-import { usePublicEvents } from "../../features/events/hooks";
+import { usePublicEvents, usePublicLeaderboard } from "../../features/events/hooks";
+import { operationsApi, type Sponsor } from "../../services/api/operations";
+import { eventsApi } from "../../services/api/events";
+import { GymDetailsModal } from "../../components/GymDetailsModal";
 import { formatDateTime, idOf } from "../../utils/format";
+
+function formatVenue(event: { venue?: string | { name?: string | null; city?: string | null } | null; venueName?: string | null; venueCity?: string | null }) {
+  if (typeof event.venue === "string" && event.venue) return event.venue;
+  if (event.venue && typeof event.venue === "object") return [event.venue.name, event.venue.city].filter(Boolean).join(", ") || "Venue TBA";
+  return [event.venueName, event.venueCity].filter(Boolean).join(", ") || "Venue TBA";
+}
+function eventStatusTone(status: string): "live" | "success" | "info" | "warning" {
+  return status === "LIVE" ? "live" : status === "PUBLISHED" ? "success" : status === "COMPLETED" ? "info" : "warning";
+}
 
 const participantSteps = [
   "Get the invite link, QR code, or gym code from your organization admin.",
@@ -23,31 +41,115 @@ const visitorSteps = [
   "Download your QR pass, explore athletes, cheer with support votes, and leave comments.",
 ];
 
-function formatVenue(event: {
-  venue?: string | { name?: string | null; city?: string | null } | null;
-  venueName?: string | null;
-  venueCity?: string | null;
-}) {
-  if (typeof event.venue === "string" && event.venue) return event.venue;
-  if (event.venue && typeof event.venue === "object") {
-    const parts = [event.venue.name, event.venue.city].filter(Boolean);
-    if (parts.length) return parts.join(", ");
-  }
-  const parts = [event.venueName, event.venueCity].filter(Boolean);
-  return parts.length ? parts.join(", ") : "Venue TBA";
+function sponsorDestination(sponsor: Sponsor): string | undefined {
+  const directLink = [sponsor.url, sponsor.instagramUrl, sponsor.youtubeUrl, sponsor.facebookUrl]
+    .find((value) => typeof value === "string" && value.trim());
+  if (directLink) return directLink.trim();
+
+  const phoneDigits = sponsor.contact?.replace(/\D/g, "") ?? "";
+  return phoneDigits.length >= 8 ? `https://wa.me/${phoneDigits}` : undefined;
 }
 
-function eventStatusTone(status: string): "live" | "success" | "info" | "warning" {
-  if (status === "LIVE") return "live";
-  if (status === "PUBLISHED") return "success";
-  if (status === "COMPLETED") return "info";
-  return "warning";
+function HeroSponsorStrip({ sponsors, position }: { sponsors: Sponsor[]; position: "top" | "bottom" }) {
+  if (!sponsors.length) return null;
+  return (
+    <div className={`hero-sponsor-strip hero-sponsor-strip-${position}`} aria-label={`${position} sponsors`}>
+      {sponsors.map((sponsor) => {
+        const destination = sponsorDestination(sponsor);
+        const content = (
+          <span className="hero-sponsor-card" data-sponsor-name={sponsor.name}>
+            <img src={sponsor.logoUrl} alt={`${sponsor.name} logo`} />
+          </span>
+        );
+        return destination ? (
+          <a
+            key={sponsor.id ?? sponsor._id ?? sponsor.name}
+            href={destination}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Open ${sponsor.name}`}
+          >
+            {content}
+          </a>
+        ) : (
+          <span key={sponsor.id ?? sponsor._id ?? sponsor.name} aria-label={`${sponsor.name} sponsor`}>
+            {content}
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function PublicHomePage() {
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const { session } = useAuth();
   const navigate = useNavigate();
   const events = usePublicEvents();
-  const [joinCode, setJoinCode] = useState("");
+  const spotlightEvent = events.data?.find((event) => event.status === "LIVE") ?? events.data?.[0];
+  const publicLeaderboard = usePublicLeaderboard(spotlightEvent?.slug);
+  const spotlightDetails = useQuery({
+    queryKey: ["public", "home-event", spotlightEvent?.slug],
+    queryFn: ({ signal }) => eventsApi.publicEvent(spotlightEvent!.slug, signal),
+    enabled: Boolean(spotlightEvent?.slug),
+  });
+  const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
+  const gyms = spotlightDetails.data?.organizations ?? spotlightEvent?.organizations ?? [];
+  const selectedGym = gyms.find((gym) => gym.id === selectedGymId);
+  const selectedGymDetails = useQuery({ queryKey: ["public", "home-gym", selectedGym?.slug], queryFn: ({ signal }) => eventsApi.publicOrganization(selectedGym!.slug, signal), enabled: Boolean(selectedGym?.slug) });
+  const sponsors = useQuery({ queryKey: ["public", "sponsors"], queryFn: ({ signal }) => operationsApi.publicSponsors(signal) });
+  const logoSponsors = (sponsors.data ?? []).filter((sponsor) => typeof sponsor.logoUrl === "string" && sponsor.logoUrl.trim());
+  const topSponsors = logoSponsors.slice(0, Math.ceil(logoSponsors.length / 2));
+  const bottomSponsors = logoSponsors.slice(Math.ceil(logoSponsors.length / 2));
+  const gymStats = useMemo(() => {
+    const stats = new Map<string, { ranking: number; participants: number; competitions: number; medals: number; gold: number; silver: number; bronze: number; categoryRankings: Array<{ name: string; participants: number; bestRank: number | null; medals: number }> }>();
+    const entries = publicLeaderboard.data?.entries ?? [];
+    const results = new Map((publicLeaderboard.data?.results ?? []).map((result) => [String(typeof result.registrationCompetitionId === "string" ? result.registrationCompetitionId : result.registrationCompetitionId?.id ?? ""), result]));
+    const groups = new Map<string, { name: string; participants: Set<string>; competitions: Set<string>; medals: number; gold: number; silver: number; bronze: number; categories: Map<string, { participants: number; bestRank: number | null; medals: number }> }>();
+    entries.forEach((entry) => {
+      const registration = entry.eventRegistration as any;
+      const organization = registration?.eventOrganization?.organization;
+      if (!organization?.id) return;
+      const key = String(organization.id);
+      const group = groups.get(key) ?? { name: organization.name, participants: new Set<string>(), competitions: new Set<string>(), medals: 0, gold: 0, silver: 0, bronze: 0, categories: new Map() };
+      const participantId = String(registration?.participant?.id ?? "");
+      const competitionId = String(entry.competitionId ?? (entry.competition as any)?.id ?? entry.id ?? "");
+      const result = results.get(String(entry.id ?? entry._id ?? ""));
+      group.participants.add(participantId); group.competitions.add(competitionId);
+      const categoryName = (entry.category as any)?.name ?? "Uncategorized / Open";
+      const category = group.categories.get(categoryName) ?? { participants: 0, bestRank: null, medals: 0 };
+      category.participants += 1;
+      if (typeof result?.rank === "number") category.bestRank = category.bestRank === null ? result.rank : Math.min(category.bestRank, result.rank);
+      if (result?.rank && result.rank <= 3) { group.medals += 1; category.medals += 1; if (result.rank === 1) group.gold += 1; if (result.rank === 2) group.silver += 1; if (result.rank === 3) group.bronze += 1; }
+      group.categories.set(categoryName, category); groups.set(key, group);
+    });
+    const ordered = [...groups.values()].sort((a, b) => b.medals - a.medals || b.participants.size - a.participants.size);
+    ordered.forEach((group, index) => stats.set(group.name, { ranking: index + 1, participants: group.participants.size, competitions: group.competitions.size, medals: group.medals, gold: group.gold, silver: group.silver, bronze: group.bronze, categoryRankings: [...group.categories.entries()].map(([name, value]) => ({ name, ...value })) }));
+    (publicLeaderboard.data?.gymLeaderboard ?? []).forEach((gym, index) => {
+      const current = stats.get(gym.name);
+      if (!current) {
+        const value = {
+          ranking: index + 1,
+          participants: Number(gym.participants ?? 0),
+          competitions: 0,
+          medals: 0,
+          gold: 0,
+          silver: 0,
+          bronze: 0,
+          categoryRankings: [],
+        };
+        stats.set(gym.name, value);
+        stats.set(String(gym.organizationId), value);
+      } else if (!current.participants) {
+        current.participants = Number(gym.participants ?? 0);
+        stats.set(String(gym.organizationId), current);
+      } else {
+        stats.set(String(gym.organizationId), current);
+      }
+    });
+    return stats;
+  }, [publicLeaderboard.data]);
+  const selectedGymStats = selectedGym ? gymStats.get(selectedGym.id) ?? gymStats.get(selectedGym.name) : undefined;
 
   return (
     <PublicLayout>
@@ -76,44 +178,42 @@ export default function PublicHomePage() {
               <a className="button" href="#events">
                 <Flame size={16} aria-hidden="true" /> Explore Live &amp; Upcoming Events
               </a>
-              <Link className="button secondary" to="/join">
-                <QrCode size={16} aria-hidden="true" /> Register via Gym Code
-              </Link>
-              <a className="button secondary" href="#about">
-                Our Story &amp; Vision
-              </a>
             </div>
           </div>
 
-          <aside className="hero-board" aria-label="Join via organization code">
-            <p className="eyebrow">Quick Athlete &amp; Visitor Entry</p>
-            <strong>Have a gym or club code?</strong>
-            <form
-              className="form-grid"
-              style={{ marginTop: 12 }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const clean = joinCode.trim();
-                if (clean) navigate(`/join/${encodeURIComponent(clean)}`);
-              }}
-            >
-              <label>
-                Organization Invite Code or Slug
-                <input
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value)}
-                  placeholder="e.g. IRONFO-3A9F12"
-                  required
-                />
-              </label>
-              <Button type="submit">
-                Continue to Registration <ArrowRight size={15} aria-hidden="true" />
-              </Button>
-            </form>
-          </aside>
+          <div className="hero-showcase-side">
+            <HeroSponsorStrip sponsors={topSponsors} position="top" />
+            <aside className="hero-board event-link-board" aria-label="Featured event links">
+              <p className="eyebrow">{spotlightEvent ? "Event quick links" : "Explore Sahaksh League"}</p>
+              <div className="event-link-title">
+                <strong>{spotlightEvent?.name ?? "Find your next competition"}</strong>
+                <Link className="event-link-logo" to="/" aria-label="Sahaksh League home">
+                  <img src={sahakshLogo} alt="Sahaksh League" />
+                </Link>
+              </div>
+              <p className="muted">{spotlightEvent ? "Everything for this event, in one place." : "Follow the league, athletes and community."}</p>
+              <div className="lego-link-grid">
+                {spotlightEvent && <Link className="lego-link live" to={`/events/${spotlightEvent.slug}`}><Flame size={15} /> Live event</Link>}
+                {spotlightEvent && <Link className="lego-link" to={`/events/${spotlightEvent.slug}#leaderboard`}><Trophy size={15} /> Leaderboards</Link>}
+                {spotlightEvent && <button type="button" className="lego-link" onClick={() => setPhotosOpen(true)}><Images size={15} /> Event gallery</button>}
+                <Link className="lego-link" to="/join"><QrCode size={15} /> Register via gym code</Link>
+                <a className="lego-link" href="#about"><Users size={15} /> Our story</a>
+              </div>
+            </aside>
+            <HeroSponsorStrip sponsors={bottomSponsors} position="bottom" />
+          </div>
         </div>
       </section>
 
+      {gyms.length > 0 && <section className="public-paths" id="gyms" aria-labelledby="gyms-heading">
+        <div className="panel-heading" style={{ marginBottom: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="section-heading"><p className="eyebrow">{spotlightEvent?.name ?? "Sahaksh League"}</p><h2 id="gyms-heading">Participating gyms</h2></div>
+          <StatusBadge tone="info">{gyms.length} Gym{gyms.length === 1 ? "" : "s"}</StatusBadge>
+        </div>
+        <div className="public-card-grid gym-home-grid">{gyms.map((gym) => <button type="button" className="panel gym-home-card" key={gym.id} onClick={() => setSelectedGymId(gym.id)}><Avatar src={gym.logoUrl} name={gym.name} size="lg" /><strong>{gym.name}</strong><span className="muted">View gym profile</span></button>)}</div>
+      </section>}
+      <GymDetailsModal open={Boolean(selectedGym)} onClose={() => setSelectedGymId(null)} gym={selectedGym ?? null} organization={selectedGymDetails.data?.organization} ranking={selectedGymStats?.ranking} participants={selectedGymStats?.participants} competitions={selectedGymStats?.competitions} medals={selectedGymStats?.medals} gold={selectedGymStats?.gold} silver={selectedGymStats?.silver} bronze={selectedGymStats?.bronze} categoryRankings={selectedGymStats?.categoryRankings} />
+      {false && <>
       {/* Featured Events & Athlete Rosters */}
       <section className="public-paths" id="events" aria-labelledby="events-heading">
         <div className="panel-heading" style={{ marginBottom: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -122,13 +222,13 @@ export default function PublicHomePage() {
             <h2 id="events-heading">Events &amp; Athlete Rosters</h2>
           </div>
           {events.data?.length ? (
-            <StatusBadge tone="info">{events.data.length} Active Event(s)</StatusBadge>
+            <StatusBadge tone="info">{events.data?.length ?? 0} Active Event(s)</StatusBadge>
           ) : null}
         </div>
         {events.isLoading && <p className="muted">Loading published events…</p>}
         {events.data?.length ? (
           <div className="public-card-grid">
-            {events.data.map((ev) => {
+            {(events.data ?? []).map((ev) => {
               const eId = idOf(ev);
               const isLive = ev.status === "LIVE";
               const isPublished = ev.status === "PUBLISHED";
@@ -159,7 +259,10 @@ export default function PublicHomePage() {
                       <StatusBadge tone="info">{ev.type ?? "FITNESS"}</StatusBadge>
                     </div>
 
-                    <h3>{ev.name}</h3>
+                    <div className="event-card-title-row">
+                      <h3>{ev.name}</h3>
+                      <img className="event-card-logo" src={sahakshLogo} alt="Sahaksh League" />
+                    </div>
 
                     {ev.description ? (
                       <p className="event-card-desc">{ev.description}</p>
@@ -204,7 +307,7 @@ export default function PublicHomePage() {
         ) : (
           !events.isLoading && <p className="muted">No published or live events are available right now.</p>
         )}
-      </section>
+      </section></>}
 
       {/* Registration Paths */}
       <section className="public-paths" id="paths" aria-labelledby="paths-heading">
@@ -242,6 +345,9 @@ export default function PublicHomePage() {
 
       {/* Full About, Vision & Mission, Purpose, Values, Pillars, Journey, Community, Commitments & Manifesto */}
       <SahakshBrandSections includeEventsLink />
+      {spotlightEvent && <Modal open={photosOpen} onClose={() => setPhotosOpen(false)} title={`${spotlightEvent.name} · Event Photos`} eyebrow="Community moments" size="lg">
+        <EventMediaGallery eventId={idOf(spotlightEvent)} canUpload={Boolean(session)} canModerate={isEventAdmin(session ?? undefined, idOf(spotlightEvent))} />
+      </Modal>}
     </PublicLayout>
   );
 }

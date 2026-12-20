@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import sahakshLogo from "../assets/sahaksh-league-logo.png";
 import arenaFloorImg from "../assets/arena-floor.jpg";
 import { PublicBackdrop } from "../components/PublicBackdrop";
+import { ScrollToTop } from "../components/ScrollToTop";
 
 export function AuthShell({ children }: PropsWithChildren) {
   return (
     <div className="auth-page">
+      <ScrollToTop />
       <PublicBackdrop />
       <a className="skip-link" href="#main-content">
         Skip to main content
@@ -24,6 +26,7 @@ export function AuthShell({ children }: PropsWithChildren) {
             src={arenaFloorImg}
             alt="Competitive fitness floor with deadlift and bench press stage"
           />
+          <img className="auth-visual-logo" src={sahakshLogo} alt="" aria-hidden="true" />
         </div>
         <div className="auth-points">
           <div className="presenter-lockup">

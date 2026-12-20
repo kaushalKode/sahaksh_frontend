@@ -14,7 +14,7 @@ import {
   Ticket as TicketIcon,
   XCircle,
 } from "lucide-react";
-import { QrCodeImage, downloadQrPng, shareQrPng } from "../../components/QrCodeCard";
+import { QrCodeImage, QrTicketPass, downloadQrPng, shareQrPng } from "../../components/QrCodeCard";
 import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { SessionShell } from "../../layouts/SessionShell";
@@ -36,6 +36,8 @@ import {
   useOrganizationRoster,
   useOrganizations,
   useRegenerateOrganizationInvite,
+  useUploadOrganizationLogo,
+  useUpdateOrganization,
 } from "../../features/organizations/hooks";
 import { organizationsApi } from "../../services/api/organizations";
 import type {
@@ -50,7 +52,16 @@ import type {
   User,
 } from "../../types/api";
 import { exportRosterToExcel, exportRosterToPdf } from "../../utils/exportRoster";
-import { asRecord, errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
+import {
+  asRecord,
+  errorMessage,
+  formatCurrency,
+  formatDateTime,
+  formatWeightRange,
+  idOf,
+  matchCategoryForWeight,
+  weighInStatusLabel,
+} from "../../utils/format";
 
 type UserForm = {
   name: string;
@@ -59,6 +70,9 @@ type UserForm = {
   weight: string;
   email: string;
   phone: string;
+  facebookUrl: string;
+  instagramUrl: string;
+  whatsappNumber: string;
   password: string;
   role: "PARTICIPANT" | "VISITOR";
 };
@@ -79,6 +93,9 @@ const emptyUser: UserForm = {
   weight: "",
   email: "",
   phone: "",
+  facebookUrl: "",
+  instagramUrl: "",
+  whatsappNumber: "",
   password: "",
   role: "PARTICIPANT",
 };
@@ -86,6 +103,8 @@ const eventOf = (value: unknown) => (typeof value === "object" && value !== null
 
 export default function OrganizationPortalPage() {
   const organizations = useOrganizations();
+  const uploadOrganizationLogo = useUploadOrganizationLogo();
+  const updateOrganization = useUpdateOrganization();
   const createParticipantCheckout = useCreateAndRegisterParticipant();
   const createVisitorCheckout = useCreateAndCheckoutVisitor();
   const createCheckout = useCreatePaymentCheckout();
@@ -94,6 +113,7 @@ export default function OrganizationPortalPage() {
   const myOrders = useMyOrders();
 
   const [organizationId, setOrganizationId] = useState("");
+  const [organizationProfile, setOrganizationProfile] = useState({ facebookUrl: "", instagramUrl: "", whatsappNumber: "", googleMapsUrl: "", address: "" });
   const [eventId, setEventId] = useState("");
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
@@ -104,12 +124,26 @@ export default function OrganizationPortalPage() {
   const [failureReason, setFailureReason] = useState("Simulated payment declined");
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [rosterFilter, setRosterFilter] = useState<"ALL" | "PARTICIPANT" | "VISITOR">("ALL");
+  const [rosterCategoryFilter, setRosterCategoryFilter] = useState("ALL");
   const [rosterSearch, setRosterSearch] = useState("");
   const [csvDownloading, setCsvDownloading] = useState(false);
   const [rosterQrBusyKey, setRosterQrBusyKey] = useState<string | null>(null);
   const [rosterQrSharedKey, setRosterQrSharedKey] = useState<string | null>(null);
+  const [registrationValidationError, setRegistrationValidationError] = useState("");
 
   const organizationEvents = useOrganizationEvents(organizationId);
+  const selectedOrganization = organizations.data?.find((organization) => idOf(organization) === organizationId);
+  useEffect(() => {
+    if (selectedOrganization) {
+      setOrganizationProfile({
+        facebookUrl: selectedOrganization.facebookUrl ?? "",
+        instagramUrl: selectedOrganization.instagramUrl ?? "",
+        whatsappNumber: selectedOrganization.whatsappNumber ?? "",
+        googleMapsUrl: selectedOrganization.googleMapsUrl ?? "",
+        address: selectedOrganization.address ?? "",
+      });
+    }
+  }, [selectedOrganization]);
   const publicEvents = usePublicEvents();
   const invite = useOrganizationInvite(organizationId);
   const roster = useOrganizationRoster(organizationId);
@@ -189,6 +223,17 @@ export default function OrganizationPortalPage() {
     return `${window.location.origin}${invite.data.invitePath}`;
   }, [invite.data?.invitePath]);
 
+  const rosterCategories = useMemo(() => {
+    const names = new Set<string>();
+    (roster.data?.participants ?? []).forEach((row) => {
+      row.competitions.forEach((comp) => {
+        const catName = comp.categoryDetails?.name ?? comp.category;
+        if (catName) names.add(catName);
+      });
+    });
+    return Array.from(names).sort();
+  }, [roster.data?.participants]);
+
   const filteredRosterRows = useMemo(() => {
     const participants = roster.data?.participants ?? [];
     const visitors = roster.data?.visitors ?? [];
@@ -199,22 +244,34 @@ export default function OrganizationPortalPage() {
           ? visitors
           : [...participants, ...visitors];
     const term = rosterSearch.trim().toLowerCase();
-    if (!term) return combined;
-    return combined.filter((row) =>
-      [
+    return combined.filter((row) => {
+      if (rosterCategoryFilter !== "ALL") {
+        if (row.type !== "PARTICIPANT") return false;
+        if (rosterCategoryFilter === "__UNCATEGORIZED__") {
+          if (!row.competitions.some((c) => !(c.categoryDetails?.name ?? c.category))) return false;
+        } else if (!row.competitions.some((c) => (c.categoryDetails?.name ?? c.category) === rosterCategoryFilter)) {
+          return false;
+        }
+      }
+      if (!term) return true;
+      return [
         row.name,
         row.username ?? "",
         row.email ?? "",
         row.phone ?? "",
         row.event?.name ?? "",
         row.ticketNo ?? "",
-        row.type === "PARTICIPANT" ? row.competitions.map((c) => c.name).join(" ") : "",
+        row.type === "PARTICIPANT"
+          ? row.competitions
+              .map((c) => `${c.name} ${c.categoryDetails?.name ?? c.category ?? ""} ${weighInStatusLabel(c.weighInStatus)}`)
+              .join(" ")
+          : "",
       ]
         .join(" ")
         .toLowerCase()
-        .includes(term),
-    );
-  }, [roster.data, rosterFilter, rosterSearch]);
+        .includes(term);
+    });
+  }, [roster.data, rosterFilter, rosterCategoryFilter, rosterSearch]);
 
   const toggleCompetition = (id: string) => {
     setStepCache((prev) => (prev.user ? { user: prev.user, participant: prev.participant } : {}));
@@ -241,6 +298,12 @@ export default function OrganizationPortalPage() {
     if (!organizationId || !eventId) return;
     setPaymentResult(null);
     simulatePayment.reset();
+    setRegistrationValidationError("");
+    const selectedEvent = eventsById.get(eventId);
+    if (user.role === "PARTICIPANT" && selectedEvent?.registrationEnd && new Date(selectedEvent.registrationEnd).getTime() <= Date.now()) {
+      setRegistrationValidationError("Participant registration is closed for this event. No account or registration was created.");
+      return;
+    }
 
     const payload = {
       name: user.name.trim(),
@@ -249,6 +312,9 @@ export default function OrganizationPortalPage() {
       weight: user.weight ? Number(user.weight) : undefined,
       email: user.email.trim() || undefined,
       phone: user.phone.trim() || undefined,
+      facebookUrl: user.facebookUrl.trim() || undefined,
+      instagramUrl: user.instagramUrl.trim() || undefined,
+      whatsappNumber: user.whatsappNumber.trim() || undefined,
       password: user.password,
     };
 
@@ -397,7 +463,7 @@ export default function OrganizationPortalPage() {
       visitorTicketId ||
       (typeof rec.ticketId === "string" ? rec.ticketId : "") ||
       idOf(rec.ticket);
-    const ticketLabel = row.ticketNo ?? "PASS";
+    const ticketLabel = row.ticketNo ?? (row.type === "VISITOR" ? row.tickets?.[0]?.ticketNo : undefined) ?? "PASS";
 
     setRosterQrBusyKey(rowKey);
     try {
@@ -462,6 +528,43 @@ export default function OrganizationPortalPage() {
             through mock payment simulation and export full Excel/PDF rosters.
           </p>
         </header>
+
+        <Panel title="Gym branding" eyebrow="Shown across participant cards and event pages">
+          <div className="form-grid">
+            <label>
+              Organization
+              <select value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+                <option value="">Select organization</option>
+                {organizations.data?.map((organization) => <option key={idOf(organization)} value={idOf(organization)}>{organization.name}</option>)}
+              </select>
+            </label>
+            {selectedOrganization?.logoUrl}
+            {selectedOrganization?.logoUrl && <img className="profile-avatar-sm" src={selectedOrganization.logoUrl} alt={`${selectedOrganization.name} logo`} />}
+            <label>
+              Upload gym logo
+              <input className="file-input" type="file" accept="image/*" disabled={!organizationId || uploadOrganizationLogo.isPending} onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file && organizationId) uploadOrganizationLogo.mutate({ organizationId, file });
+              }} />
+              <small className="muted">Image files up to 10 MB.</small>
+            </label>
+            {uploadOrganizationLogo.error && <p className="field-error" role="alert">{(uploadOrganizationLogo.error as { message?: string }).message}</p>}
+            {uploadOrganizationLogo.isSuccess && <p className="success-message" role="status">Gym logo uploaded.</p>}
+          </div>
+        </Panel>
+
+        <Panel title="Public organization profile" eyebrow="Social links & location shown to everyone">
+          <form className="form-grid" onSubmit={(event) => { event.preventDefault(); if (!organizationId) return; updateOrganization.mutate({ organizationId, payload: { ...organizationProfile } }); }}>
+            <label>Facebook page URL<input type="url" value={organizationProfile.facebookUrl} onChange={(event) => setOrganizationProfile((current) => ({ ...current, facebookUrl: event.target.value }))} placeholder="https://facebook.com/…" /></label>
+            <label>Instagram page URL<input type="url" value={organizationProfile.instagramUrl} onChange={(event) => setOrganizationProfile((current) => ({ ...current, instagramUrl: event.target.value }))} placeholder="https://instagram.com/…" /></label>
+            <label>WhatsApp number<input type="tel" value={organizationProfile.whatsappNumber} onChange={(event) => setOrganizationProfile((current) => ({ ...current, whatsappNumber: event.target.value }))} placeholder="+91…" /></label>
+            <label>Address<input value={organizationProfile.address} onChange={(event) => setOrganizationProfile((current) => ({ ...current, address: event.target.value }))} placeholder="Gym address" /></label>
+            <label className="full-span">Google Maps link<input type="url" value={organizationProfile.googleMapsUrl} onChange={(event) => setOrganizationProfile((current) => ({ ...current, googleMapsUrl: event.target.value }))} placeholder="https://maps.google.com/…" /></label>
+            {updateOrganization.error && <p className="field-error" role="alert">{errorMessage(updateOrganization.error)}</p>}
+            {updateOrganization.isSuccess && <p className="success-message" role="status">Public organization profile saved.</p>}
+            <Button disabled={!organizationId || updateOrganization.isPending}>{updateOrganization.isPending ? "Saving…" : "Save public profile"}</Button>
+          </form>
+        </Panel>
 
         <div className="portal-grid">
           <Panel
@@ -576,6 +679,11 @@ export default function OrganizationPortalPage() {
                     }}
                   />
                 </label>
+                {user.role === "PARTICIPANT" && <>
+                  <label>Facebook profile URL<input type="url" value={user.facebookUrl} onChange={(event) => setUser((current) => ({ ...current, facebookUrl: event.target.value }))} placeholder="https://facebook.com/…" /></label>
+                  <label>Instagram profile URL<input type="url" value={user.instagramUrl} onChange={(event) => setUser((current) => ({ ...current, instagramUrl: event.target.value }))} placeholder="https://instagram.com/…" /></label>
+                  <label>WhatsApp number<input type="tel" value={user.whatsappNumber} onChange={(event) => setUser((current) => ({ ...current, whatsappNumber: event.target.value }))} placeholder="+91…" /></label>
+                </>}
                 <label>
                   Temporary password
                   <input
@@ -620,6 +728,11 @@ export default function OrganizationPortalPage() {
                       {competitions.isLoading && <p className="muted">Loading competitions...</p>}
                       {competitions.data?.map((competition) => {
                         const id = idOf(competition);
+                        const parsedWeight = user.weight.trim() ? Number(user.weight) : undefined;
+                        const matchedCat =
+                          parsedWeight !== undefined && Number.isFinite(parsedWeight)
+                            ? matchCategoryForWeight(competition.categories, parsedWeight)
+                            : undefined;
                         return (
                           <label className="competition-option" key={id}>
                             <input
@@ -627,7 +740,18 @@ export default function OrganizationPortalPage() {
                               checked={selectedCompetitions.includes(id)}
                               onChange={() => toggleCompetition(id)}
                             />
-                            <span>{competition.name}</span>
+                            <span>
+                              {competition.name}
+                              {matchedCat ? (
+                                <small style={{ display: "block", color: "var(--accent)" }}>
+                                  Provisional category: {matchedCat.name} ({formatWeightRange(matchedCat)})
+                                </small>
+                              ) : competition.categories?.length ? (
+                                <small style={{ display: "block" }}>
+                                  Enter weight to preview matching category ({competition.categories.length} weight classes)
+                                </small>
+                              ) : null}
+                            </span>
                             <small>{competition.type}</small>
                           </label>
                         );
@@ -636,6 +760,10 @@ export default function OrganizationPortalPage() {
                         <p className="muted">No available competitions for this event.</p>
                       )}
                     </fieldset>
+                    <p className="muted" style={{ margin: "0 0 8px" }}>
+                      <strong>Weigh-in notice:</strong> Final category will be labeled at the time of weigh-in by
+                      organisers.
+                    </p>
                     <div className="price-preview">
                       <b>Server pricing</b>
                       {activePricing.length ? (
@@ -710,6 +838,11 @@ export default function OrganizationPortalPage() {
                     {errorMessage(setupError, "Unable to create order and start mock checkout.")}
                   </p>
                 )}
+                {registrationValidationError && (
+                  <p className="field-error" role="alert">
+                    {registrationValidationError}
+                  </p>
+                )}
 
                 <Button
                   disabled={
@@ -752,6 +885,27 @@ export default function OrganizationPortalPage() {
                       {formatCurrency(item.totalAmount ?? item.amount ?? 0, item.currency ?? activeCheckout.checkout.currency)}
                     </span>
                   ))}
+                  {activeCheckout.role === "PARTICIPANT" && activeCheckout.competitionEntries?.length ? (
+                    <>
+                      <b>Competitions &amp; provisional categories</b>
+                      {activeCheckout.competitionEntries.map((entry) => {
+                        const compObj =
+                          typeof entry.competition === "object" && entry.competition ? entry.competition : undefined;
+                        return (
+                          <span key={idOf(entry)}>
+                            {compObj?.name ?? "Competition"}:{" "}
+                            {entry.category
+                              ? `${entry.category.name} (${formatWeightRange(entry.category)})`
+                              : "Uncategorized"}{" "}
+                            · {weighInStatusLabel(entry.weighInStatus)}
+                          </span>
+                        );
+                      })}
+                      <small className="muted">
+                        Final category will be labeled at the time of weigh-in by organisers.
+                      </small>
+                    </>
+                  ) : null}
                   <span>
                     <b>Total due:</b>{" "}
                     {formatCurrency(activeCheckout.checkout.amount, activeCheckout.checkout.currency)}
@@ -819,9 +973,28 @@ export default function OrganizationPortalPage() {
                   <>
                     <p className="success-message" role="status">
                       {activeCheckout.role === "PARTICIPANT"
-                        ? "Payment captured! Order marked PAID, participant registration CONFIRMED, participant QR ticket issued, and commission recorded."
+                        ? "Payment captured! Order marked PAID, participant registration CONFIRMED, participant QR ticket issued, and commission recorded. Final category will be labeled at the time of weigh-in by organisers."
                         : "Payment captured! Order marked PAID, visitor tickets generated, and visitor commission recorded."}
                     </p>
+
+                    {activeCheckout.role === "PARTICIPANT" && activeCheckout.competitionEntries?.length ? (
+                      <div className="price-preview">
+                        <b>Registered competitions &amp; provisional categories</b>
+                        {activeCheckout.competitionEntries.map((entry) => {
+                          const compObj =
+                            typeof entry.competition === "object" && entry.competition ? entry.competition : undefined;
+                          return (
+                            <span key={idOf(entry)}>
+                              {compObj?.name ?? "Competition"}:{" "}
+                              {entry.category
+                                ? `${entry.category.name} (${formatWeightRange(entry.category)})`
+                                : "Uncategorized"}{" "}
+                              · {weighInStatusLabel(entry.weighInStatus)}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ) : null}
 
                     <div className="price-preview">
                       <b>Payment receipt</b>
@@ -840,7 +1013,8 @@ export default function OrganizationPortalPage() {
                     {paymentResult.tickets?.length ? (
                       <div className="event-list">
                         {paymentResult.tickets.map((ticket) => (
-                          <article className="event-row" key={idOf(ticket)}>
+                          <div key={idOf(ticket)} className="ticket-result-with-qr">
+                          <article className="event-row">
                             <div>
                               <h3>
                                 <TicketIcon size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
@@ -854,6 +1028,8 @@ export default function OrganizationPortalPage() {
                               {ticket.status ?? "VALID"}
                             </StatusBadge>
                           </article>
+                          <QrTicketPass ticket={ticket} autoReveal />
+                          </div>
                         ))}
                       </div>
                     ) : null}
@@ -934,7 +1110,7 @@ export default function OrganizationPortalPage() {
                   <article className="event-row" key={idOf(organization)}>
                     <div>
                       <h3>{organization.name}</h3>
-                      <p>{organization.type} · Slug: {organization.slug}</p>
+                      <p>{organization.type} · Name: {organization.slug}</p>
                     </div>
                   </article>
                 ))
@@ -1020,11 +1196,27 @@ export default function OrganizationPortalPage() {
               <input
                 type="search"
                 aria-label="Filter participants and visitors roster"
-                placeholder="Filter by name, username, contact, event, or ticket…"
+                placeholder="Filter by name, username, category, event, or ticket…"
                 value={rosterSearch}
                 onChange={(event) => setRosterSearch(event.target.value)}
               />
             </label>
+            {rosterCategories.length > 0 && (
+              <select
+                aria-label="Filter roster by category"
+                value={rosterCategoryFilter}
+                onChange={(event) => setRosterCategoryFilter(event.target.value)}
+                style={{ minHeight: 38, padding: "6px 10px" }}
+              >
+                <option value="ALL">All categories</option>
+                {rosterCategories.map((catName) => (
+                  <option key={catName} value={catName}>
+                    {catName}
+                  </option>
+                ))}
+                <option value="__UNCATEGORIZED__">Uncategorized</option>
+              </select>
+            )}
             <div className="row-actions">
               <Button
                 type="button"
@@ -1098,9 +1290,32 @@ export default function OrganizationPortalPage() {
                         <td>{row.email || row.phone || "—"}</td>
                         <td>{row.event?.name ?? "—"}</td>
                         <td>
-                          {row.type === "PARTICIPANT"
-                            ? row.competitions.map((c) => c.name).filter(Boolean).join(", ") || "—"
-                            : "Visitor Entry Pass"}
+                          {row.type === "PARTICIPANT" ? (
+                            row.competitions.length ? (
+                              <div style={{ display: "grid", gap: 6 }}>
+                                {row.competitions.map((c) => {
+                                  const catName = c.categoryDetails?.name ?? c.category;
+                                  const catRange = c.categoryDetails ? formatWeightRange(c.categoryDetails) : "";
+                                  const validated = c.weighInStatus === "FINALIZED";
+                                  return (
+                                    <div key={c.id} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                                      <span>{c.name}</span>
+                                      <StatusBadge tone={catName ? "info" : "neutral"}>
+                                        {catName ? `${catName}${catRange ? ` (${catRange})` : ""}` : "Uncategorized"}
+                                      </StatusBadge>
+                                      <StatusBadge tone={validated ? "success" : "warning"}>
+                                        {weighInStatusLabel(c.weighInStatus)}
+                                      </StatusBadge>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              "—"
+                            )
+                          ) : (
+                            "Visitor Entry Pass"
+                          )}
                         </td>
                         <td>
                           {row.type === "PARTICIPANT" ? row.registrationStatus : row.membershipStatus}

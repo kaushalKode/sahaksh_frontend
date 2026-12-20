@@ -16,12 +16,13 @@ import type {
   EventPricing,
   EventPricingInput,
   EventRegistration,
-  MediaInput,
+  MediaComment,
   MediaItem,
   MockPaymentResult,
   MyEventsResponse,
   Order,
   OrderItem,
+  Organization,
   OrgJoinRegisterResponse,
   Participant,
   ParticipantInput,
@@ -35,10 +36,13 @@ import type {
   Refund,
   RefundInput,
   RegistrationCompetition,
+  RazorpayOrder,
+  RazorpayVerificationResult,
   Result,
   ResultInput,
   Ticket,
   TicketQr,
+  User,
   VerifiedResultEditInput,
   VoteItem,
 } from "../../types/api";
@@ -147,10 +151,51 @@ export const eventsApi = {
   addRegistrationCompetition: (
     eventId: string,
     registrationId: string,
-    payload: { competitionId: string; categoryId?: string },
+    payload: { competitionId: string; categoryId?: string; weight?: number },
   ) =>
     api
       .post<RegistrationCompetition>(`/events/${eventId}/registrations/${registrationId}/competitions`, payload)
+      .then((r) => r.data),
+  weighIns: (
+    eventId: string,
+    params?: { weighInStatus?: "PENDING" | "FINALIZED" | string; competitionId?: string; categoryId?: string },
+    signal?: AbortSignal,
+  ) =>
+    api
+      .get<unknown>(`/events/${eventId}/weigh-ins`, { params, signal })
+      .then((r) => collectionFrom<RegistrationCompetition>(r.data, "weighIns", "entries", "competitions")),
+  finalizeRegistrationWeighIn: (
+    eventId: string,
+    registrationId: string,
+    payload: {
+      weighInWeight: number;
+      categoryOverrides?: Record<string, string>;
+      overrideCategory?: boolean;
+      notes?: string;
+    },
+  ) =>
+    api
+      .post<{ registrationId: string; weighInWeight: number; weighInStatus: string; entries: RegistrationCompetition[] }>(
+        `/events/${eventId}/registrations/${registrationId}/weigh-in`,
+        payload,
+      )
+      .then((r) => r.data),
+  finalizeEntryWeighIn: (
+    eventId: string,
+    registrationId: string,
+    registrationCompetitionId: string,
+    payload: {
+      weighInWeight: number;
+      categoryId?: string;
+      overrideCategory?: boolean;
+      notes?: string;
+    },
+  ) =>
+    api
+      .post<RegistrationCompetition>(
+        `/events/${eventId}/registrations/${registrationId}/competitions/${registrationCompetitionId}/weigh-in`,
+        payload,
+      )
       .then((r) => r.data),
   removeRegistrationCompetition: (
     eventId: string,
@@ -185,10 +230,18 @@ export const eventsApi = {
     api.get<MyEventsResponse>("/users/me/events", { signal }).then((r) => r.data),
 
   // Competition Scoring, Results, Leaderboard, Votes & Comments
-  competitionRegistrations: (competitionId: string, signal?: AbortSignal) =>
-    api
-      .get<unknown>(`/competitions/${competitionId}/registrations`, { signal })
-      .then((r) => collectionFrom<RegistrationCompetition>(r.data, "registrations", "entries")),
+  competitionRegistrations: (
+    competitionId: string,
+    signalOrParams?: AbortSignal | { categoryId?: string; weighInStatus?: string },
+    signal?: AbortSignal,
+  ) => {
+    const isSignal = signalOrParams instanceof AbortSignal;
+    const params = isSignal ? undefined : signalOrParams;
+    const resolvedSignal = isSignal ? signalOrParams : signal;
+    return api
+      .get<unknown>(`/competitions/${competitionId}/registrations`, { params, signal: resolvedSignal })
+      .then((r) => collectionFrom<RegistrationCompetition>(r.data, "registrations", "entries"));
+  },
   competitionResults: (competitionId: string, signal?: AbortSignal) =>
     api
       .get<unknown>(`/competitions/${competitionId}/results`, { signal })
@@ -203,9 +256,9 @@ export const eventsApi = {
     api
       .post<VoteItem>(`/events/${eventId}/competitions/${competitionId}/support`, { participantId })
       .then((r) => r.data),
-  liveVote: (eventId: string, competitionId: string, voteValue: number) =>
+  liveVote: (eventId: string, competitionId: string, participantId: string, voteValue: number) =>
     api
-      .post<VoteItem>(`/events/${eventId}/competitions/${competitionId}/live-vote`, { voteValue })
+      .post<VoteItem>(`/events/${eventId}/competitions/${competitionId}/live-vote`, { participantId, voteValue })
       .then((r) => r.data),
   competitionComments: (eventId: string, competitionId: string, participantId?: string, signal?: AbortSignal) =>
     api
@@ -234,12 +287,34 @@ export const eventsApi = {
     api.get<unknown>("/public/events", { signal }).then((r) => collectionFrom<Event>(r.data, "events")),
   publicEvent: (slug: string, signal?: AbortSignal) =>
     api.get<Event>(`/public/events/${slug}`, { signal }).then((r) => r.data),
-  publicLeaderboard: (slug: string, signal?: AbortSignal) =>
-    api.get<PublicLeaderboardResponse>(`/public/events/${slug}/leaderboard`, { signal }).then((r) => r.data),
-  publicCompetition: (slug: string, competitionId: string, signal?: AbortSignal) =>
-    api
-      .get<PublicCompetitionViewResponse>(`/public/events/${slug}/competitions/${competitionId}`, { signal })
-      .then((r) => r.data),
+  publicLeaderboard: (
+    slug: string,
+    signalOrParams?: AbortSignal | { categoryId?: string; competitionId?: string },
+    signal?: AbortSignal,
+  ) => {
+    const isSignal = signalOrParams instanceof AbortSignal;
+    const params = isSignal ? undefined : signalOrParams;
+    const resolvedSignal = isSignal ? signalOrParams : signal;
+    return api
+      .get<PublicLeaderboardResponse>(`/public/events/${slug}/leaderboard`, { params, signal: resolvedSignal })
+      .then((r) => r.data);
+  },
+  publicCompetition: (
+    slug: string,
+    competitionId: string,
+    signalOrCategory?: AbortSignal | string,
+    signal?: AbortSignal,
+  ) => {
+    const isSignal = signalOrCategory instanceof AbortSignal;
+    const categoryId = isSignal ? undefined : signalOrCategory;
+    const resolvedSignal = isSignal ? signalOrCategory : signal;
+    return api
+      .get<PublicCompetitionViewResponse>(`/public/events/${slug}/competitions/${competitionId}`, {
+        params: categoryId ? { categoryId } : undefined,
+        signal: resolvedSignal,
+      })
+      .then((r) => r.data);
+  },
   publicParticipant: (participantId: string, signal?: AbortSignal) =>
     api.get<PublicParticipantProfileResponse>(`/public/participants/${participantId}`, { signal }).then((r) => r.data),
   publicOrganization: (codeOrSlug: string, signal?: AbortSignal) =>
@@ -253,6 +328,7 @@ export const eventsApi = {
       name: string;
       username: string;
       email?: string;
+      emailVerificationId?: string;
       phone?: string;
       password: string;
       age: number;
@@ -295,6 +371,14 @@ export const eventsApi = {
     api
       .post<{ payment: Payment; checkout: CheckoutSession }>("/payments/checkout", { orderId })
       .then((r) => r.data),
+  createRazorpayOrder: (orderId: string) =>
+    api.post<RazorpayOrder>("/payments/razorpay/create-order", { orderId }).then((r) => r.data),
+  verifyRazorpayPayment: (payload: {
+    orderId: string;
+    razorpay_payment_id: string;
+    razorpay_order_id: string;
+    razorpay_signature: string;
+  }) => api.post<RazorpayVerificationResult>("/payments/razorpay/verify-payment", payload).then((r) => r.data),
   simulateMockPayment: (payload: {
     orderId?: string;
     providerPaymentId?: string;
@@ -356,10 +440,37 @@ export const eventsApi = {
     api
       .get<unknown>(`/events/${eventId}/media`, { signal })
       .then((r) => collectionFrom<MediaItem>(r.data, "media")),
-  createMedia: (eventId: string, payload: MediaInput) =>
-    api.post<MediaItem>(`/events/${eventId}/media`, payload).then((r) => r.data),
-  updateMedia: (mediaId: string, payload: Partial<MediaInput>) =>
-    api.patch<MediaItem>(`/media/${mediaId}`, payload).then((r) => r.data),
-  deleteMedia: (mediaId: string) =>
-    api.delete(`/media/${mediaId}`).then((r) => r.data),
+  manageMedia: (eventId: string, signal?: AbortSignal) =>
+    api
+      .get<unknown>(`/events/${eventId}/media/manage`, { signal })
+      .then((r) => collectionFrom<MediaItem>(r.data, "media")),
+  uploadEventMedia: (eventId: string, file: File, fields?: { title?: string; caption?: string; tags?: string[]; visibility?: "PUBLIC" | "PRIVATE" }) => {
+    const body = new FormData();
+    body.append("file", file);
+    if (fields?.title) body.append("title", fields.title);
+    if (fields?.caption) body.append("caption", fields.caption);
+    if (fields?.tags?.length) body.append("tags", fields.tags.join(","));
+    if (fields?.visibility) body.append("visibility", fields.visibility);
+    return api.post<{ media?: MediaItem } | MediaItem>(`/events/${eventId}/media/upload`, body).then((r) => {
+      const data = r.data;
+      return ("media" in data ? data.media : data) as MediaItem;
+    });
+  },
+  uploadAvatar: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return api.post<{ status: string; avatarUrl: string }>("/users/me/avatar", body).then((r) => r.data);
+  },
+  uploadOrganizationLogo: (organizationId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return api.post<{ organization?: Organization } | Organization>(`/organizations/${organizationId}/logo`, body).then((r) => ("organization" in r.data ? r.data.organization : r.data) as Organization);
+  },
+  myMedia: (signal?: AbortSignal) => api.get<unknown>("/users/me/media", { signal }).then((r) => collectionFrom<MediaItem>(r.data, "media")),
+  setMediaLike: (mediaId: string, liked: boolean) =>
+    (liked ? api.delete<{ liked?: boolean; likeCount?: number }>(`/media/${mediaId}/like`) : api.post<{ liked?: boolean; likeCount?: number }>(`/media/${mediaId}/like`)).then((r) => r.data),
+  mediaComments: (mediaId: string, signal?: AbortSignal) => api.get<MediaComment[]>(`/media/${mediaId}/comments`, { signal }).then((r) => r.data),
+  createMediaComment: (mediaId: string, body: string) => api.post<MediaComment>(`/media/${mediaId}/comments`, { body }).then((r) => r.data),
+  moderateMedia: (mediaId: string, status: "PENDING" | "APPROVED" | "REJECTED", note?: string) =>
+    api.patch<MediaItem>(`/media/${mediaId}/moderation`, { status, note }).then((r) => r.data),
 };

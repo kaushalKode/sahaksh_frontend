@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Award, Film, Layers, Trash2 } from "lucide-react";
+import { Award, Film, Layers, Scale, Trash2 } from "lucide-react";
+import { CategoryAnalyticsGrid } from "../../components/CategoryAnalyticsGrid";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useUiStore } from "../../app/store/uiStore";
 import {
@@ -9,25 +10,26 @@ import {
   useCompetitionVotes,
   useCreateCategory,
   useCreateCompetition,
-  useCreateMedia,
   useCreateResult,
   useDeleteCategory,
   useDeleteCompetition,
-  useDeleteMedia,
   useEventMedia,
   useEvents,
+  useEventWeighIns,
   useUpdateCategory,
   useUpdateCompetition,
-  useUpdateMedia,
+  useUploadEventMedia,
 } from "../../features/events/hooks";
-import type { Category, Competition, CompetitionInput, MediaInput, ResultInput } from "../../types/api";
+import type { Category, Competition, CompetitionInput, ResultInput } from "../../types/api";
 import {
   asRecord,
   displayName,
   errorMessage,
+  formatWeightRange,
   idOf,
   participantLabel,
   toLocalDateTimeInput,
+  weighInStatusLabel,
 } from "../../utils/format";
 
 const blankComp: CompetitionInput = {
@@ -58,6 +60,7 @@ export default function CompetitionsPage() {
 
   const competitions = useCompetitions(eventId);
   const categories = useCategories(eventId);
+  const weighIns = useEventWeighIns(eventId);
   const media = useEventMedia(eventId);
 
   const createComp = useCreateCompetition();
@@ -69,9 +72,7 @@ export default function CompetitionsPage() {
   const deleteCat = useDeleteCategory();
 
   const createResult = useCreateResult();
-  const createMedia = useCreateMedia();
-  const updateMedia = useUpdateMedia();
-  const deleteMedia = useDeleteMedia();
+  const uploadEventMedia = useUploadEventMedia();
 
   const [compForm, setCompForm] = useState<CompetitionInput>(blankComp);
   const [editingCompId, setEditingCompId] = useState("");
@@ -92,6 +93,8 @@ export default function CompetitionsPage() {
     competitionId: "",
     name: "",
     code: "",
+    minWeight: "",
+    maxWeight: "",
     rules: "",
     sortOrder: 1,
   });
@@ -106,12 +109,8 @@ export default function CompetitionsPage() {
     status: "LIVE",
   });
 
-  const [mediaForm, setMediaForm] = useState<MediaInput>({
-    type: "HIGHLIGHT",
-    url: "",
-    title: "",
-    visibility: "PUBLIC",
-  });
+  const [mediaForm, setMediaForm] = useState<{ title: string; visibility: "PUBLIC" | "PRIVATE" }>({ title: "", visibility: "PUBLIC" });
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (activeCompetitionId && !catForm.competitionId) {
@@ -145,6 +144,8 @@ export default function CompetitionsPage() {
       competitionId: idOf(cat.competitionId),
       name: cat.name,
       code: cat.code,
+      minWeight: cat.minWeight !== null && cat.minWeight !== undefined ? String(cat.minWeight) : "",
+      maxWeight: cat.maxWeight !== null && cat.maxWeight !== undefined ? String(cat.maxWeight) : "",
       rules: cat.rules ?? "",
       sortOrder: cat.sortOrder ?? 1,
     });
@@ -232,7 +233,7 @@ export default function CompetitionsPage() {
               />
             </label>
             <label>
-              Slug
+              Public name
               <input
                 value={compForm.slug ?? ""}
                 onChange={(e) =>
@@ -546,17 +547,24 @@ export default function CompetitionsPage() {
           {compEntries.data?.length ? (
             compEntries.data.map((entry) => {
               const eId = idOf(entry);
-              const cat = asRecord(entry.categoryId);
+              const cat = asRecord(entry.category ?? entry.categoryId);
+              const isValidated = entry.weighInStatus === "FINALIZED";
               return (
                 <article className="event-row" key={eId}>
                   <div>
                     <h3>{participantLabel(entry)}</h3>
                     <p>
-                      {typeof cat.name === "string" ? `Category: ${cat.name} · ` : ""}
+                      {typeof cat.name === "string" ? `Category: ${cat.name} · ` : "Uncategorized · "}
+                      {entry.weighInWeight ?? entry.registeredWeight
+                        ? `${entry.weighInWeight ?? entry.registeredWeight} kg · `
+                        : ""}
                       Entry #{eId.slice(-6)}
                     </p>
                   </div>
                   <div className="row-actions">
+                    <StatusBadge tone={isValidated ? "success" : "warning"}>
+                      {weighInStatusLabel(entry.weighInStatus)}
+                    </StatusBadge>
                     <StatusBadge tone={entry.status === "CONFIRMED" ? "success" : "neutral"}>
                       {entry.status ?? "PENDING"}
                     </StatusBadge>
@@ -577,12 +585,14 @@ export default function CompetitionsPage() {
         </div>
       </Panel>
 
-      <Panel title="Competition categories" eyebrow="Divisions & weight classes">
+      <Panel title="Competition categories" eyebrow="Weighted divisions & classes">
         <form
           className="form-grid"
           onSubmit={(e) => {
             e.preventDefault();
             if (!eventId || !catForm.competitionId) return;
+            const minWeight = catForm.minWeight.trim() ? Number(catForm.minWeight) : undefined;
+            const maxWeight = catForm.maxWeight.trim() ? Number(catForm.maxWeight) : undefined;
             if (editingCatId) {
               updateCat.mutate(
                 {
@@ -591,6 +601,8 @@ export default function CompetitionsPage() {
                   payload: {
                     name: catForm.name,
                     code: catForm.code,
+                    minWeight: minWeight ?? null,
+                    maxWeight: maxWeight ?? null,
                     rules: catForm.rules || undefined,
                     sortOrder: catForm.sortOrder,
                   },
@@ -598,7 +610,7 @@ export default function CompetitionsPage() {
                 {
                   onSuccess: () => {
                     setEditingCatId("");
-                    setCatForm((c) => ({ ...c, name: "", code: "", rules: "" }));
+                    setCatForm((c) => ({ ...c, name: "", code: "", minWeight: "", maxWeight: "", rules: "" }));
                   },
                 },
               );
@@ -607,12 +619,18 @@ export default function CompetitionsPage() {
                 {
                   eventId,
                   payload: {
-                    ...catForm,
+                    competitionId: catForm.competitionId,
+                    name: catForm.name,
+                    code: catForm.code,
+                    minWeight,
+                    maxWeight,
                     rules: catForm.rules || undefined,
+                    sortOrder: catForm.sortOrder,
                   },
                 },
                 {
-                  onSuccess: () => setCatForm((c) => ({ ...c, name: "", code: "", rules: "" })),
+                  onSuccess: () =>
+                    setCatForm((c) => ({ ...c, name: "", code: "", minWeight: "", maxWeight: "", rules: "" })),
                 },
               );
             }
@@ -639,7 +657,7 @@ export default function CompetitionsPage() {
             <input
               value={catForm.name}
               onChange={(e) => setCatForm((c) => ({ ...c, name: e.target.value }))}
-              placeholder="RX Men"
+              placeholder="Lightweight (60–70 kg)"
               required
             />
           </label>
@@ -650,8 +668,32 @@ export default function CompetitionsPage() {
               onChange={(e) =>
                 setCatForm((c) => ({ ...c, code: e.target.value.toUpperCase().replace(/\s+/g, "_") }))
               }
-              placeholder="RX_MEN"
+              placeholder="LIGHT_60_70"
               required
+            />
+          </label>
+          <label>
+            Min weight (kg)
+            <input
+              type="number"
+              min="0"
+              max="400"
+              step="0.1"
+              value={catForm.minWeight}
+              onChange={(e) => setCatForm((c) => ({ ...c, minWeight: e.target.value }))}
+              placeholder="e.g. 60"
+            />
+          </label>
+          <label>
+            Max weight (kg)
+            <input
+              type="number"
+              min="0"
+              max="400"
+              step="0.1"
+              value={catForm.maxWeight}
+              onChange={(e) => setCatForm((c) => ({ ...c, maxWeight: e.target.value }))}
+              placeholder="e.g. 70"
             />
           </label>
           <label>
@@ -686,7 +728,7 @@ export default function CompetitionsPage() {
                 className="secondary"
                 onClick={() => {
                   setEditingCatId("");
-                  setCatForm((c) => ({ ...c, name: "", code: "", rules: "" }));
+                  setCatForm((c) => ({ ...c, name: "", code: "", minWeight: "", maxWeight: "", rules: "" }));
                 }}
               >
                 Cancel
@@ -707,7 +749,9 @@ export default function CompetitionsPage() {
                       {cat.name} ({cat.code})
                     </h3>
                     <p>
-                      {displayName(cat.competitionId, "Competition")} · Sort {cat.sortOrder ?? 0}
+                      {displayName(cat.competitionId, "Competition")} ·{" "}
+                      <Scale size={12} style={{ verticalAlign: "text-bottom", marginRight: 3 }} aria-hidden="true" />
+                      {formatWeightRange(cat)} · Sort {cat.sortOrder ?? 0}
                     </p>
                   </div>
                   <div className="row-actions">
@@ -732,6 +776,14 @@ export default function CompetitionsPage() {
         </div>
       </Panel>
 
+      <CategoryAnalyticsGrid
+        categories={categories.data}
+        competitions={competitions.data}
+        weighIns={weighIns.data}
+        isLoading={categories.isLoading || weighIns.isLoading}
+        className="full-span"
+      />
+
       <Panel title="Audience voting telemetry" eyebrow="Separated from official scoring">
         <p className="muted">
           Pre-event athlete support and live audience score averages are tracked separately from official floor scores and never alter rankings.
@@ -743,21 +795,21 @@ export default function CompetitionsPage() {
             <div className="quick-stat">
               <span>LIVE AUDIENCE SCORE AVERAGE</span>
               <strong>
-                {compVotes.data.liveAudienceScores?.average ?? compVotes.data.liveAudienceScores?.avg ?? "—"}
+                {compVotes.data.competitionLiveAudienceScore?.average ?? "—"}
                 <small style={{ marginLeft: 8, fontSize: 11, color: "var(--muted)" }}>
-                  ({compVotes.data.liveAudienceScores?.count ?? compVotes.data.liveAudienceScores?.total ?? 0} votes)
+                  ({compVotes.data.competitionLiveAudienceScore?.count ?? 0} votes)
                 </small>
               </strong>
             </div>
             <div className="event-list">
               {compVotes.data.supports?.length ? (
                 compVotes.data.supports.map((sup, idx) => (
-                  <article className="event-row" key={sup.participantId ?? idx}>
+                  <article className="event-row" key={sup._id ?? idx}>
                     <div>
-                      <h3>{displayName(sup.participant ?? sup, sup.participantId ?? "Participant")}</h3>
+                      <h3>{displayName(sup.participant ?? sup, sup._id)}</h3>
                       <p>Pre-event fan support</p>
                     </div>
-                    <strong>{sup.count ?? sup.supportCount ?? 0}</strong>
+                    <strong>{sup.supports}</strong>
                   </article>
                 ))
               ) : (
@@ -773,32 +825,19 @@ export default function CompetitionsPage() {
           className="form-grid"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!eventId || !mediaForm.url.trim()) return;
-            createMedia.mutate(
-              { eventId, payload: mediaForm },
-              { onSuccess: () => setMediaForm({ type: "HIGHLIGHT", url: "", title: "", visibility: "PUBLIC" }) },
+            if (!eventId || !mediaFile) return;
+            uploadEventMedia.mutate(
+              { eventId, file: mediaFile, fields: { title: mediaForm.title, visibility: mediaForm.visibility } },
+              { onSuccess: () => { setMediaFile(null); setMediaForm({ title: "", visibility: "PUBLIC" }); } },
             );
           }}
         >
-          <label>
-            Media type
-            <select
-              value={mediaForm.type}
-              onChange={(e) =>
-                setMediaForm((c) => ({ ...c, type: e.target.value as MediaInput["type"] }))
-              }
-            >
-              <option value="HIGHLIGHT">Highlight</option>
-              <option value="IMAGE">Image</option>
-              <option value="VIDEO">Video</option>
-            </select>
-          </label>
           <label>
             Visibility
             <select
               value={mediaForm.visibility ?? "PUBLIC"}
               onChange={(e) =>
-                setMediaForm((c) => ({ ...c, visibility: e.target.value as MediaInput["visibility"] }))
+                setMediaForm((c) => ({ ...c, visibility: e.target.value as "PUBLIC" | "PRIVATE" }))
               }
             >
               <option value="PUBLIC">Public</option>
@@ -814,23 +853,19 @@ export default function CompetitionsPage() {
             />
           </label>
           <label>
-            URL
-            <input
-              type="url"
-              value={mediaForm.url}
-              onChange={(e) => setMediaForm((c) => ({ ...c, url: e.target.value }))}
-              placeholder="https://..."
-              required
-            />
+            Upload file
+            <input className="file-input" type="file" accept="image/*" onChange={(e) => setMediaFile(e.target.files?.[0] ?? null)} required />
+            <small className="muted">Images up to 10 MB. Upload status appears below.</small>
           </label>
-          {(createMedia.error || updateMedia.error || deleteMedia.error) && (
+          {uploadEventMedia.error && (
             <p className="field-error" role="alert">
-              {errorMessage(createMedia.error ?? updateMedia.error ?? deleteMedia.error)}
+              {errorMessage(uploadEventMedia.error)}
             </p>
           )}
-          <Button disabled={!eventId || createMedia.isPending}>
+          {uploadEventMedia.isSuccess && <p className="success-message" role="status">Media uploaded successfully.</p>}
+          <Button disabled={!eventId || !mediaFile || uploadEventMedia.isPending}>
             <Film size={15} aria-hidden="true" />{" "}
-            {createMedia.isPending ? "Publishing…" : "Add media"}
+            {uploadEventMedia.isPending ? "Uploading…" : "Add media"}
           </Button>
         </form>
 
@@ -849,26 +884,6 @@ export default function CompetitionsPage() {
                     <StatusBadge tone={item.visibility === "PRIVATE" ? "warning" : "success"}>
                       {item.visibility ?? "PUBLIC"}
                     </StatusBadge>
-                    <Button
-                      type="button"
-                      className="secondary"
-                      onClick={() =>
-                        updateMedia.mutate({
-                          eventId,
-                          mediaId: mId,
-                          payload: { visibility: item.visibility === "PRIVATE" ? "PUBLIC" : "PRIVATE" },
-                        })
-                      }
-                    >
-                      Toggle visibility
-                    </Button>
-                    <Button
-                      type="button"
-                      className="secondary"
-                      onClick={() => deleteMedia.mutate({ eventId, mediaId: mId })}
-                    >
-                      Delete
-                    </Button>
                   </div>
                 </article>
               );

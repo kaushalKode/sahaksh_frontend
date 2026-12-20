@@ -19,7 +19,8 @@ import {
 } from "../../features/events/hooks";
 import { eventsApi } from "../../services/api/events";
 import type { EventPricingInput, Ticket, TicketQr } from "../../types/api";
-import { asRecord, errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
+import { asRecord, errorMessage, formatCurrency, formatDateTime, formatWeightRange, idOf } from "../../utils/format";
+import { QrScannerModal } from "../../components/QrScannerModal";
 
 const defaultForm: EventPricingInput = {
   chargeType: "EVENT_REGISTRATION",
@@ -65,6 +66,9 @@ export default function PricingTicketsPage() {
   const [revealedQr, setRevealedQr] = useState<TicketQr | null>(null);
   const [qrError, setQrError] = useState("");
   const [qrLoadingId, setQrLoadingId] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [expandedTicketIds, setExpandedTicketIds] = useState<Set<string>>(new Set());
+  const [ticketSearch, setTicketSearch] = useState("");
 
   const paidTicketItems = useMemo(() => {
     const items: Array<{ id: string; orderId: string; amount: number; currency: string }> = [];
@@ -86,6 +90,25 @@ export default function PricingTicketsPage() {
     }
     return items;
   }, [orders.data]);
+
+  const filteredTickets = useMemo(() => {
+    const needle = ticketSearch.trim().toLowerCase();
+    if (!needle) return tickets.data ?? [];
+    return (tickets.data ?? []).filter((ticket) => {
+      const competitionNames = ticket.competitions?.flatMap((entry) => [entry.name, entry.category?.name]) ?? [];
+      return [
+        ticket.ticketNo,
+        ticket.ticketType,
+        ticket.status,
+        ticket.registrationNo,
+        ticket.id,
+        ticket.holder?.name,
+        ticket.holder?.username,
+        ticket.organization?.name,
+        ...competitionNames,
+      ].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle));
+    });
+  }, [ticketSearch, tickets.data]);
 
   const filteredCategories = useMemo(
     () =>
@@ -402,9 +425,11 @@ export default function PricingTicketsPage() {
               QR check-in recorded.
             </p>
           )}
-          <Button disabled={!eventId || scanCheckin.isPending}>
-            <ScanLine size={15} aria-hidden="true" />{" "}
-            {scanCheckin.isPending ? "Validating…" : "Scan & check in"}
+          <Button type="button" disabled={!eventId || scanCheckin.isPending} onClick={() => setScannerOpen(true)}>
+            <ScanLine size={15} aria-hidden="true" /> Scan & check in
+          </Button>
+          <Button type="submit" className="secondary" disabled={!eventId || scanCheckin.isPending || !qrInput.trim()}>
+            {scanCheckin.isPending ? "Validating…" : "Validate & check in"}
           </Button>
         </form>
 
@@ -444,7 +469,30 @@ export default function PricingTicketsPage() {
         </form>
       </Panel>
 
-      <Panel title="Issued tickets & QR inspector" eyebrow="Event tickets" className="full-span">
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(value) => {
+          setQrInput(value);
+          setScannerOpen(false);
+        }}
+      />
+
+      <Panel
+        title="Issued tickets & QR inspector"
+        eyebrow="Event tickets"
+        className="full-span"
+        action={
+          <input
+            className="issued-ticket-search"
+            type="search"
+            aria-label="Search issued tickets"
+            placeholder="Search tickets…"
+            value={ticketSearch}
+            onChange={(event) => setTicketSearch(event.target.value)}
+          />
+        }
+      >
         {qrError && (
           <p className="field-error" role="alert">
             {qrError}
@@ -481,18 +529,53 @@ export default function PricingTicketsPage() {
         )}
         <div className="event-list">
           {tickets.isLoading && <p className="muted">Loading tickets…</p>}
-          {tickets.data?.length ? (
-            tickets.data.map((ticket) => {
+          {filteredTickets.length ? (
+            filteredTickets.map((ticket, index) => {
               const tId = idOf(ticket);
+              const ticketType = ticket.ticketType ?? (ticket.eventRegistrationId ? "PARTICIPANT" : "VISITOR");
+              const expanded = expandedTicketIds.has(tId);
+              const toggleTicket = () => setExpandedTicketIds((current) => {
+                const next = new Set(current);
+                if (next.has(tId)) next.delete(tId);
+                else next.add(tId);
+                return next;
+              });
               return (
-                <article className="event-row" key={tId}>
-                  <div>
+                <article className={`event-row issued-ticket-record ${expanded ? "expanded" : "collapsed"}`} key={tId}>
+                  <button type="button" className="issued-ticket-toggle" aria-expanded={expanded} onClick={toggleTicket}>
+                    <span className="issued-ticket-serial" aria-label={`Ticket number ${index + 1}`}>
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div>
+                    <p className="eyebrow">{ticketType} · {ticket.organization?.name ?? "Organization not linked"}{ticket.registrationNo ? ` · ${ticket.registrationNo}` : ""}</p>
                     <h3>{ticket.ticketNo ?? `Ticket ${tId.slice(-8)}`}</h3>
                     <p>
                       ID: {tId} · Issued {formatDateTime(ticket.issuedAt ?? ticket.createdAt)}
                     </p>
+                    {!expanded && <small className="issued-ticket-collapsed-summary">{ticket.holder?.name ?? "Holder not supplied"} · {ticket.competitions?.length ?? 0} entr{ticket.competitions?.length === 1 ? "y" : "ies"}</small>}
+                    </div>
+                  </button>
+                  {expanded && <>
+                  <div className="issued-ticket-details">
+                    <span><b>Holder</b>{ticket.holder?.name ?? "Not supplied"}{ticket.holder?.username ? ` · @${ticket.holder.username}` : ""}</span>
+                    <span><b>Profile</b>{ticket.holder?.age ?? "—"} years · {ticket.holder?.weight ?? "—"} kg</span>
+                    <span><b>Issued</b>{formatDateTime(ticket.issuedAt ?? ticket.createdAt)}</span>
+                    <span><b>Ticket ID</b>{tId}</span>
+                    <span><b>Order item</b>{idOf(ticket.orderItemId) || "—"}</span>
+                    <span><b>Registration ID</b>{ticket.eventRegistrationId ?? "—"}</span>
                   </div>
-                  <div className="row-actions">
+                  <div className="issued-ticket-competitions">
+                    <strong>Entries ({ticket.competitions?.length ?? 0})</strong>
+                    {ticket.competitions?.length ? ticket.competitions.map((entry) => (
+                      <div className="issued-ticket-competition" key={entry.id}>
+                        <span><b>{entry.name ?? "Competition"}</b>{entry.category ? `${entry.category.name} (${formatWeightRange(entry.category)})` : "Uncategorized"}</span>
+                        <span>{entry.registeredWeight ?? "—"} kg registered · {entry.weighInWeight ?? "—"} kg official</span>
+                        <StatusBadge tone={entry.weighInStatus === "FINALIZED" ? "success" : "warning"}>{entry.weighInStatus ?? "PENDING"}</StatusBadge>
+                      </div>
+                    )) : <span className="muted">No competition entries attached.</span>}
+                  </div>
+                  </>}
+                  <div className="row-actions issued-ticket-actions">
                     <StatusBadge
                       tone={
                         ticket.status === "USED"
@@ -518,7 +601,7 @@ export default function PricingTicketsPage() {
               );
             })
           ) : (
-            <p className="muted">No tickets issued for this event yet.</p>
+            <p className="muted">{ticketSearch ? "No tickets match this search." : "No tickets issued for this event yet."}</p>
           )}
         </div>
       </Panel>

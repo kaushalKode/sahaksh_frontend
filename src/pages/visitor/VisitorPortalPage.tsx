@@ -16,7 +16,9 @@ import {
   useSupportVote,
 } from "../../features/events/hooks";
 import { SessionShell } from "../../layouts/SessionShell";
-import { errorMessage, formatDateTime, idOf } from "../../utils/format";
+import type { PublicCompetitionParticipant } from "../../types/api";
+import { errorMessage, formatDateTime, formatWeightRange, idOf, weighInStatusLabel } from "../../utils/format";
+import { COMMENT_CHAR_LIMIT, charCount, limitChars } from "../../utils/textLimits";
 
 export default function VisitorPortalPage() {
   const { session, isRestoring } = useAuth();
@@ -28,7 +30,11 @@ export default function VisitorPortalPage() {
 
   const [selectedSlug, setSelectedSlug] = useState("");
   const [selectedCompetitionId, setSelectedCompetitionId] = useState("");
-  const [liveScore, setLiveScore] = useState(5);
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [groupByCategory, setGroupByCategory] = useState(true);
+  const [liveScores, setLiveScores] = useState<Record<string, number>>({});
+  const [supportedParticipantIds, setSupportedParticipantIds] = useState<Record<string, boolean>>({});
+  const [liveVotingParticipantId, setLiveVotingParticipantId] = useState<string | null>(null);
   const [commentParticipantId, setCommentParticipantId] = useState("");
   const [commentBody, setCommentBody] = useState("");
 
@@ -54,6 +60,40 @@ export default function VisitorPortalPage() {
   const supportVote = useSupportVote();
   const liveVote = useLiveVote();
   const postComment = usePostComment();
+  const compData = compView.data;
+
+  const hasSupported = (participantId: string) =>
+    Boolean(supportedParticipantIds[participantId] || myVotesQuery.data?.some((vote) => vote.voteType === "PRE_EVENT_SUPPORT" && vote.participantId === participantId));
+  const getLiveScore = (participantId: string) => liveScores[participantId] ?? myVotesQuery.data?.find((vote) => vote.voteType === "LIVE_SCORE" && vote.participantId === participantId)?.voteValue ?? 0;
+
+  const handleSupport = (participantId: string) => {
+    if (!compData) return;
+    supportVote.mutate(
+      { eventId: idOf(compData.event), competitionId: idOf(compData.competition), participantId, slug: compData.event.slug },
+      { onSuccess: () => setSupportedParticipantIds((current) => ({ ...current, [participantId]: true })) },
+    );
+  };
+
+  const handleLiveScore = (participantId: string, score: number) => {
+    if (!compData) return;
+    setLiveVotingParticipantId(participantId);
+    liveVote.mutate(
+      { eventId: idOf(compData.event), competitionId: idOf(compData.competition), participantId, voteValue: score, slug: compData.event.slug },
+      { onSuccess: () => setLiveScores((current) => ({ ...current, [participantId]: score })), onSettled: () => setLiveVotingParticipantId(null) },
+    );
+  };
+
+  const liveStars = (participantId: string) => (
+    <div className="live-score-stars" aria-label="Live audience score">
+      <span className="muted">Live score</span>
+      {Array.from({ length: 5 }, (_, index) => {
+        const score = index + 1;
+        const selected = getLiveScore(participantId) >= score;
+        return <button type="button" className={`live-score-star ${selected ? "selected" : ""}`} key={score} aria-label={`Give ${score} out of 5 stars`} aria-pressed={selected} disabled={liveVotingParticipantId === participantId} onClick={() => handleLiveScore(participantId, score)}><Star size={18} fill={selected ? "currentColor" : "none"} aria-hidden="true" /></button>;
+      })}
+      {getLiveScore(participantId) ? <strong>{getLiveScore(participantId)}/5</strong> : null}
+    </div>
+  );
 
   if (isRestoring) {
     return (
@@ -72,7 +112,38 @@ export default function VisitorPortalPage() {
 
   const visiting = myEventsQuery.data?.visiting ?? [];
   const participating = myEventsQuery.data?.participating ?? [];
-  const compData = compView.data;
+  const categoryOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    (compData?.categoryGroups ?? []).forEach((g) => {
+      if (g.category?.name) map.set(g.category.name, formatWeightRange(g.category));
+    });
+    (compData?.participants ?? []).forEach((p) => {
+      if (p.category?.name) map.set(p.category.name, formatWeightRange(p.category));
+    });
+    return Array.from(map.entries()).map(([name, range]) => ({ name, range }));
+  }, [compData]);
+
+  const filteredCompParticipants = useMemo(() => {
+    const list = compData?.participants ?? [];
+    if (categoryFilter === "ALL") return list;
+    if (categoryFilter === "__UNCATEGORIZED__") return list.filter((p) => !p.category?.name);
+    return list.filter((p) => p.category?.name === categoryFilter);
+  }, [compData?.participants, categoryFilter]);
+
+  const groupedCompParticipants = useMemo(() => {
+    const groups = new Map<string, { label: string; range: string; items: PublicCompetitionParticipant[] }>();
+    filteredCompParticipants.forEach((p) => {
+      const key = p.category?.name ?? "__UNCATEGORIZED__";
+      const existing = groups.get(key) ?? {
+        label: p.category?.name ?? "Uncategorized / Open",
+        range: p.category ? formatWeightRange(p.category) : "No weight bracket",
+        items: [],
+      };
+      existing.items.push(p);
+      groups.set(key, existing);
+    });
+    return Array.from(groups.entries());
+  }, [filteredCompParticipants]);
 
   return (
     <SessionShell>
@@ -108,7 +179,10 @@ export default function VisitorPortalPage() {
                 Competition
                 <select
                   value={selectedCompetitionId}
-                  onChange={(e) => setSelectedCompetitionId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedCompetitionId(e.target.value);
+                    setCategoryFilter("ALL");
+                  }}
                   disabled={!selectedEvent?.competitions?.length}
                 >
                   <option value="">Select competition</option>
@@ -155,90 +229,153 @@ export default function VisitorPortalPage() {
                   </p>
                 )}
 
+                {categoryOptions.length > 0 && (
+                  <div className="roster-toolbar">
+                    <div className="filter-pills" role="tablist" aria-label="Filter athletes by weight category">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={categoryFilter === "ALL"}
+                        className={`filter-pill ${categoryFilter === "ALL" ? "active" : ""}`}
+                        onClick={() => setCategoryFilter("ALL")}
+                      >
+                        All Categories ({compData.participants.length})
+                      </button>
+                      {categoryOptions.map((cat) => (
+                        <button
+                          type="button"
+                          role="tab"
+                          key={cat.name}
+                          aria-selected={categoryFilter === cat.name}
+                          className={`filter-pill ${categoryFilter === cat.name ? "active" : ""}`}
+                          onClick={() => setCategoryFilter(cat.name)}
+                        >
+                          {cat.name} ({cat.range})
+                        </button>
+                      ))}
+                    </div>
+                    <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                      <input
+                        type="checkbox"
+                        checked={groupByCategory}
+                        onChange={(e) => setGroupByCategory(e.target.checked)}
+                      />
+                      Group by category
+                    </label>
+                  </div>
+                )}
+
                 <div className="event-list">
-                  {compData.participants.length ? (
-                    compData.participants.map((p) => (
-                      <article className="event-row" key={p.entryId}>
-                        <div>
-                          <h3>
-                            <Link to={`/athletes/${p.participantId}`}>{p.displayName}</Link>
-                            {p.username ? ` (@${p.username})` : ""}
-                          </h3>
-                          <p>
-                            {p.organization?.name ?? "Gym"} · Support votes: <b>{p.supportCount}</b>
-                            {p.weight !== null && p.weight !== undefined ? ` · ${p.weight} kg` : ""}
-                          </p>
+                  {filteredCompParticipants.length ? (
+                    groupByCategory && categoryOptions.length > 0 ? (
+                      groupedCompParticipants.map(([groupKey, group]) => (
+                        <div className="category-group-block" key={groupKey}>
+                          <div className="category-group-head">
+                            <strong>{group.label}</strong>
+                            <span className="muted">
+                              {group.range} · {group.items.length} athlete(s)
+                            </span>
+                          </div>
+                          {group.items.map((p) => {
+                            const validated = p.weighInStatus === "FINALIZED";
+                            const shownWeight = p.weighInWeight ?? p.registeredWeight ?? p.weight;
+                            return (
+                              <article className="event-row" key={p.entryId}>
+                                <div>
+                                  <div className="row-actions" style={{ justifyContent: "flex-start", gap: 6, marginBottom: 4 }}>
+                                    <h3 style={{ margin: 0 }}>
+                                      <Link to={`/athletes/${p.participantId}`}>{p.displayName}</Link>
+                                      {p.username ? ` (@${p.username})` : ""}
+                                    </h3>
+                                    {p.category && (
+                                      <StatusBadge tone="info">
+                                        {p.category.name} ({formatWeightRange(p.category)})
+                                      </StatusBadge>
+                                    )}
+                                    <StatusBadge tone={validated ? "success" : "warning"}>
+                                      {weighInStatusLabel(p.weighInStatus)}
+                                    </StatusBadge>
+                                  </div>
+                                  <p>
+                                    {p.organization?.name ?? "Gym"} · Support votes: <b>{p.supportCount}</b>
+                                    {shownWeight !== null && shownWeight !== undefined ? ` · ${shownWeight} kg` : ""}
+                                  </p>
+                                </div>
+                                <div className="row-actions">
+                                  {liveStars(p.participantId)}
+                                  <Button
+                                    type="button"
+                                    className="secondary"
+                                    disabled={supportVote.isPending}
+                                    onClick={() => handleSupport(p.participantId)}
+                                  >
+                                    <Heart size={14} fill={hasSupported(p.participantId) ? "currentColor" : "none"} /> {hasSupported(p.participantId) ? "Supported" : "Support (+1)"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    className="secondary"
+                                    onClick={() => setCommentParticipantId(p.participantId)}
+                                  >
+                                    <MessageSquare size={14} /> {commentParticipantId === p.participantId ? "Commenting below" : "Comment below"}
+                                  </Button>
+                                </div>
+                              </article>
+                            );
+                          })}
                         </div>
-                        <div className="row-actions">
-                          <Button
-                            type="button"
-                            className="secondary"
-                            disabled={supportVote.isPending}
-                            onClick={() =>
-                              supportVote.mutate({
-                                eventId: idOf(compData.event),
-                                competitionId: idOf(compData.competition),
-                                participantId: p.participantId,
-                                slug: compData.event.slug,
-                              })
-                            }
-                          >
-                            <Heart size={14} /> Support (+1)
-                          </Button>
-                          <Button
-                            type="button"
-                            className="secondary"
-                            onClick={() => setCommentParticipantId(p.participantId)}
-                          >
-                            <MessageSquare size={14} /> Comment
-                          </Button>
-                        </div>
-                      </article>
-                    ))
+                      ))
+                    ) : (
+                      filteredCompParticipants.map((p) => {
+                        const validated = p.weighInStatus === "FINALIZED";
+                        const shownWeight = p.weighInWeight ?? p.registeredWeight ?? p.weight;
+                        return (
+                          <article className="event-row" key={p.entryId}>
+                            <div>
+                              <div className="row-actions" style={{ justifyContent: "flex-start", gap: 6, marginBottom: 4 }}>
+                                <h3 style={{ margin: 0 }}>
+                                  <Link to={`/athletes/${p.participantId}`}>{p.displayName}</Link>
+                                  {p.username ? ` (@${p.username})` : ""}
+                                </h3>
+                                {p.category && (
+                                  <StatusBadge tone="info">
+                                    {p.category.name} ({formatWeightRange(p.category)})
+                                  </StatusBadge>
+                                )}
+                                <StatusBadge tone={validated ? "success" : "warning"}>
+                                  {weighInStatusLabel(p.weighInStatus)}
+                                </StatusBadge>
+                              </div>
+                              <p>
+                                {p.organization?.name ?? "Gym"} · Support votes: <b>{p.supportCount}</b>
+                                {shownWeight !== null && shownWeight !== undefined ? ` · ${shownWeight} kg` : ""}
+                              </p>
+                            </div>
+                            <div className="row-actions">
+                              {liveStars(p.participantId)}
+                              <Button
+                                type="button"
+                                className="secondary"
+                                disabled={supportVote.isPending}
+                                  onClick={() => handleSupport(p.participantId)}
+                                >
+                                  <Heart size={14} fill={hasSupported(p.participantId) ? "currentColor" : "none"} /> {hasSupported(p.participantId) ? "Supported" : "Support (+1)"}
+                              </Button>
+                              <Button
+                                type="button"
+                                className="secondary"
+                                onClick={() => setCommentParticipantId(p.participantId)}
+                              >
+                                  <MessageSquare size={14} /> {commentParticipantId === p.participantId ? "Commenting below" : "Comment below"}
+                              </Button>
+                            </div>
+                          </article>
+                        );
+                      })
+                    )
                   ) : (
-                    <p className="muted">No participants in this competition yet.</p>
+                    <p className="muted">No participants in this category or competition yet.</p>
                   )}
                 </div>
-
-                <form
-                  className="form-grid"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    liveVote.mutate({
-                      eventId: idOf(compData.event),
-                      competitionId: idOf(compData.competition),
-                      voteValue: liveScore,
-                      slug: compData.event.slug,
-                    });
-                  }}
-                >
-                  <label>
-                    Live audience score ({compData.competition.liveVoteMin ?? 0}–
-                    {compData.competition.liveVoteMax ?? 5})
-                    <input
-                      type="number"
-                      min={compData.competition.liveVoteMin ?? 0}
-                      max={compData.competition.liveVoteMax ?? 5}
-                      step="0.5"
-                      value={liveScore}
-                      onChange={(e) => setLiveScore(Number(e.target.value))}
-                      required
-                    />
-                  </label>
-                  {liveVote.error && (
-                    <p className="field-error" role="alert">
-                      {errorMessage(liveVote.error)}
-                    </p>
-                  )}
-                  {liveVote.isSuccess && (
-                    <p className="success-message" role="status">
-                      Live score submitted!
-                    </p>
-                  )}
-                  <Button type="submit" disabled={liveVote.isPending}>
-                    <Star size={14} /> {liveVote.isPending ? "Submitting…" : "Submit live score"}
-                  </Button>
-                </form>
 
                 {compData.participants.length > 0 && (
                   <form
@@ -246,7 +383,7 @@ export default function VisitorPortalPage() {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const targetPart = commentParticipantId || compData.participants[0]?.participantId;
-                      if (!targetPart || !commentBody.trim()) return;
+                      if (!targetPart || !commentBody.trim() || charCount(commentBody) > COMMENT_CHAR_LIMIT) return;
                       postComment.mutate(
                         {
                           eventId: idOf(compData.event),
@@ -260,28 +397,22 @@ export default function VisitorPortalPage() {
                     }}
                   >
                     <label>
-                      Comment for athlete
-                      <select
-                        value={commentParticipantId || compData.participants[0]?.participantId || ""}
-                        onChange={(e) => setCommentParticipantId(e.target.value)}
-                      >
-                        {compData.participants.map((p) => (
-                          <option key={p.participantId} value={p.participantId}>
-                            {p.displayName}
-                          </option>
-                        ))}
-                      </select>
+                      Commenting for
+                      <div className="comment-target-chip">
+                        {compData.participants.find((p) => p.participantId === (commentParticipantId || compData.participants[0]?.participantId))?.displayName ?? "Select an athlete above"}
+                      </div>
                     </label>
                     <label>
                       Message
                       <textarea
                         rows={2}
-                        maxLength={1000}
+                        maxLength={COMMENT_CHAR_LIMIT}
                         value={commentBody}
-                        onChange={(e) => setCommentBody(e.target.value)}
+                        onChange={(e) => setCommentBody(limitChars(e.target.value, COMMENT_CHAR_LIMIT))}
                         placeholder="Encourage this athlete…"
                         required
                       />
+                      <small className="muted">{charCount(commentBody)}/{COMMENT_CHAR_LIMIT} characters</small>
                     </label>
                     {postComment.error && (
                       <p className="field-error" role="alert">

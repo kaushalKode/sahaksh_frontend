@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { CreditCard, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { Button, ErrorState, LoadingState, Panel, StatCard, StatusBadge } from "../../components/ui";
 import { useUiStore } from "../../app/store/uiStore";
@@ -17,8 +18,9 @@ import {
   useRecordPayment,
   useRefunds,
 } from "../../features/events/hooks";
-import type { Order } from "../../types/api";
-import { displayName, errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
+import type { Order, User } from "../../types/api";
+import { operationsApi, type OwnerUser } from "../../services/api/operations";
+import { errorMessage, formatCurrency, formatDateTime, idOf } from "../../utils/format";
 
 export default function CommercePage() {
   const { session } = useAuth();
@@ -66,11 +68,93 @@ export default function CommercePage() {
     amount: 0,
   });
   const [providerRef, setProviderRef] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [ledgerSearch, setLedgerSearch] = useState("");
+  const [expandedOrderIds, setExpandedOrderIds] = useState<Set<string>>(new Set());
+  const [expandedPaymentIds, setExpandedPaymentIds] = useState<Set<string>>(new Set());
+  const [expandedCommissionIds, setExpandedCommissionIds] = useState<Set<string>>(new Set());
 
   const selectedRefundOrder = useMemo(
     () => (orders.data ?? []).find((o) => idOf(o) === refundForm.orderId),
     [orders.data, refundForm.orderId],
   );
+
+  const ownerUsers = useQuery({
+    queryKey: ["owner", "users"],
+    queryFn: ({ signal }) => operationsApi.users(signal),
+    enabled: owner,
+  });
+  const usersById = useMemo(
+    () => new Map((ownerUsers.data?.users ?? []).map((user) => [idOf(user), user])),
+    [ownerUsers.data?.users],
+  );
+  const ordersById = useMemo(
+    () => new Map((orders.data ?? []).map((order) => [idOf(order), order])),
+    [orders.data],
+  );
+  const userForOrder = (order?: Order) => {
+    const value = order?.userId;
+    if (value && typeof value === "object") return value;
+    return usersById.get(typeof value === "string" ? value : "");
+  };
+  const userIdForOrder = (order?: Order) => {
+    const value = order?.userId;
+    return typeof value === "string" ? value : idOf(value);
+  };
+  const userIdentity = (user?: User | OwnerUser, userId = "") => [
+    user?.name ?? (userId ? `User ${userId.slice(-8)}` : "Customer"),
+    user?.username ? `@${user.username}` : "No username",
+  ].join(" · ");
+  const userContact = (user?: User | OwnerUser) => [
+    user?.email ?? "No email",
+    user?.phone ?? "No mobile",
+  ].join(" · ");
+
+  const filteredOrders = useMemo(() => {
+    const needle = orderSearch.trim().toLowerCase();
+    if (!needle) return orders.data ?? [];
+    return (orders.data ?? []).filter((order) => [
+      idOf(order),
+      order.orderNo,
+      order.status,
+      idOf(order.userId),
+      userForOrder(order)?.name,
+      userForOrder(order)?.username,
+      userForOrder(order)?.email,
+      userForOrder(order)?.phone,
+      ...(order.items ?? []).flatMap((item) => [item.type, item.itemType, item.chargeType, item.description, idOf(item)]),
+    ].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle)));
+  }, [orderSearch, orders.data, usersById]);
+
+  const filteredPayments = useMemo(() => {
+    const needle = ledgerSearch.trim().toLowerCase();
+    if (!needle) return payments.data ?? [];
+    return (payments.data ?? []).filter((payment) => [
+      payment.provider,
+      payment.providerPaymentId,
+      payment.status,
+      idOf(payment.orderId),
+      userForOrder(ordersById.get(idOf(payment.orderId)))?.name,
+      userForOrder(ordersById.get(idOf(payment.orderId)))?.username,
+      userForOrder(ordersById.get(idOf(payment.orderId)))?.email,
+      userForOrder(ordersById.get(idOf(payment.orderId)))?.phone,
+    ].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle)));
+  }, [ledgerSearch, ordersById, payments.data, usersById]);
+
+  const filteredCommissions = useMemo(() => {
+    const needle = ledgerSearch.trim().toLowerCase();
+    if (!needle) return commissions.data ?? [];
+    return (commissions.data ?? []).filter((commission) => [
+      commission.commissionType,
+      commission.status,
+      idOf(commission.orderId),
+      idOf(commission.eventOrganizationId),
+      userForOrder(ordersById.get(idOf(commission.orderId)))?.name,
+      userForOrder(ordersById.get(idOf(commission.orderId)))?.username,
+      userForOrder(ordersById.get(idOf(commission.orderId)))?.email,
+      userForOrder(ordersById.get(idOf(commission.orderId)))?.phone,
+    ].filter(Boolean).some((value) => String(value).toLowerCase().includes(needle)));
+  }, [commissions.data, ledgerSearch, ordersById, usersById]);
 
   const fillDummyPayment = (order?: Order) => {
     const targetOrder =
@@ -467,22 +551,46 @@ export default function CommercePage() {
         </div>
       </Panel>
 
-      <Panel title="Orders" eyebrow="Event orders">
+      <Panel title="Orders" eyebrow="Event orders" className="full-span commerce-record-panel" action={<input className="commerce-search" type="search" aria-label="Search event orders" placeholder="Search orders…" value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} />}>
         <div className="event-list">
           {orders.isLoading && <p className="muted">Loading orders…</p>}
-          {orders.data?.length ? (
-            orders.data.map((order) => {
+          {filteredOrders.length ? (
+            filteredOrders.map((order, index) => {
               const oId = idOf(order);
+              const expanded = expandedOrderIds.has(oId);
+              const toggleOrder = () => setExpandedOrderIds((current) => {
+                const next = new Set(current);
+                if (next.has(oId)) next.delete(oId);
+                else next.add(oId);
+                return next;
+              });
+              const orderUser = userForOrder(order);
+              const orderUserId = userIdForOrder(order);
               return (
-                <article className="event-row" key={oId}>
-                  <div>
+                <article className={`event-row commerce-record ${expanded ? "expanded" : "collapsed"}`} key={oId}>
+                  <button type="button" className="commerce-record-toggle" aria-expanded={expanded} onClick={toggleOrder}>
+                    <span className="commerce-record-serial">{String(index + 1).padStart(2, "0")}</span>
+                    <div>
                     <h3>
-                      Order #{oId.slice(-8)} · {displayName(order.userId, "Customer")}
+                      Order #{oId.slice(-8)} · {userIdentity(orderUser, orderUserId)}
                     </h3>
                     <p>
-                      {formatDateTime(order.createdAt)} · {order.items?.length ?? 0} item(s)
+                      {userContact(orderUser)} · {formatDateTime(order.createdAt)} · {order.items?.length ?? 0} item(s)
                     </p>
+                    {!expanded && <small className="commerce-collapsed-summary">{order.status ?? "PENDING"} · {formatCurrency(order.total ?? order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}</small>}
                   </div>
+                  </button>
+                  {expanded && <div className="commerce-record-details">
+                    <span><b>Order ID</b>{oId}</span>
+                    <span><b>User</b>{userIdentity(orderUser, orderUserId)}</span>
+                    <span><b>Email / mobile</b>{userContact(orderUser)}</span>
+                    <span><b>Customer ID</b>{orderUserId || "—"}</span>
+                    <span><b>Created</b>{formatDateTime(order.createdAt)}</span>
+                    <span><b>Status</b>{order.status ?? "PENDING"}</span>
+                    <span><b>Currency</b>{order.currency ?? "INR"}</span>
+                    <span><b>Items</b>{order.items?.length ?? 0}</span>
+                  </div>}
+                  {expanded && order.items?.length ? <div className="commerce-nested-list"><strong>Order items</strong>{order.items.map((item, itemIndex) => <div className="commerce-nested-row" key={idOf(item) || itemIndex}><span><b>{item.itemType ?? item.type ?? item.chargeType ?? "ITEM"}</b>{item.description ?? idOf(item)}</span><span>{item.status ?? "—"}</span><strong>{formatCurrency(item.totalAmount ?? item.amount ?? 0, item.currency ?? order.currency ?? "INR")}</strong></div>)}</div> : null}
                   <div className="row-actions">
                     <strong>{formatCurrency(order.total ?? order.totalAmount ?? order.amount ?? 0, order.currency ?? "INR")}</strong>
                     <StatusBadge tone={order.status === "PAID" ? "success" : "warning"}>
@@ -502,66 +610,120 @@ export default function CommercePage() {
               );
             })
           ) : (
-            <p className="muted">No orders found for this event.</p>
+            <p className="muted">{orderSearch ? "No orders match this search." : "No orders found for this event."}</p>
           )}
         </div>
       </Panel>
 
-      <Panel title="Payments & commissions" eyebrow="Captured ledger">
+      <Panel title="Payments & commissions" eyebrow="Captured ledger" className="full-span commerce-record-panel" action={<input className="commerce-search" type="search" aria-label="Search captured ledger" placeholder="Search ledger…" value={ledgerSearch} onChange={(event) => setLedgerSearch(event.target.value)} />}>
         <div className="event-list">
           {payments.isLoading && <p className="muted">Loading payments…</p>}
-          {payments.data?.length ? (
-            payments.data.map((payment) => (
-              <article className="event-row" key={idOf(payment)}>
-                <div>
+          {filteredPayments.length ? (
+            filteredPayments.map((payment, index) => {
+              const paymentId = idOf(payment);
+              const expanded = expandedPaymentIds.has(paymentId);
+              const togglePayment = () => setExpandedPaymentIds((current) => {
+                const next = new Set(current);
+                if (next.has(paymentId)) next.delete(paymentId);
+                else next.add(paymentId);
+                return next;
+              });
+              const paymentOrder = ordersById.get(idOf(payment.orderId));
+              const paymentUser = userForOrder(paymentOrder);
+              const paymentUserId = userIdForOrder(paymentOrder);
+              return <article className={`event-row commerce-record ${expanded ? "expanded" : "collapsed"}`} key={paymentId}>
+                <button type="button" className="commerce-record-toggle" aria-expanded={expanded} onClick={togglePayment}>
+                  <span className="commerce-record-serial">{String(index + 1).padStart(2, "0")}</span>
+                  <div>
                   <h3>
                     {payment.provider} · {payment.providerPaymentId}
                   </h3>
                   <p>
-                    Order #{idOf(payment.orderId).slice(-6)} · {formatDateTime(payment.verifiedAt ?? payment.createdAt)}
+                    {userIdentity(paymentUser, paymentUserId)} · {userContact(paymentUser)}
                   </p>
-                </div>
+                  <p>Order #{idOf(payment.orderId).slice(-6)} · {formatDateTime(payment.verifiedAt ?? payment.createdAt)}</p>
+                  {!expanded && <small className="commerce-collapsed-summary">{payment.status ?? "CAPTURED"} · {formatCurrency(payment.amount, payment.currency ?? "INR")}</small>}
+                  </div>
+                </button>
+                {expanded && <div className="commerce-record-details">
+                  <span><b>Payment ID</b>{paymentId}</span>
+                  <span><b>User</b>{userIdentity(paymentUser, paymentUserId)}</span>
+                  <span><b>Email / mobile</b>{userContact(paymentUser)}</span>
+                  <span><b>Provider order</b>{payment.providerPaymentId}</span>
+                  <span><b>Order ID</b>{idOf(payment.orderId)}</span>
+                  <span><b>Created</b>{formatDateTime(payment.createdAt)}</span>
+                  <span><b>Verified</b>{formatDateTime(payment.verifiedAt)}</span>
+                  <span><b>Currency</b>{payment.currency ?? "INR"}</span>
+                </div>}
                 <div className="row-meta-end">
                   <strong>{formatCurrency(payment.amount, payment.currency ?? "INR")}</strong>
                   <StatusBadge tone="success">{payment.status ?? "CAPTURED"}</StatusBadge>
                 </div>
               </article>
-            ))
+              })
           ) : (
-            <p className="muted">No payments captured yet.</p>
+            <p className="muted">{ledgerSearch ? "No payments match this search." : "No payments captured yet."}</p>
           )}
         </div>
 
         <p className="eyebrow form-section-title">Organization commissions (fixed amounts)</p>
         <div className="event-list">
           {commissions.isLoading && <p className="muted">Loading commissions…</p>}
-          {commissions.data?.length ? (
-            commissions.data.map((comm) => (
-              <article className="event-row" key={idOf(comm)}>
-                <div>
-                  <h3>
-                    {comm.commissionType} · {formatCurrency(comm.commissionAmount)}
-                  </h3>
-                  <p>
-                    Gross {formatCurrency(comm.grossAmount)} · Net {formatCurrency(comm.netAmount)} · Order #
-                    {idOf(comm.orderId).slice(-6)}
-                  </p>
-                </div>
-                <StatusBadge
-                  tone={
-                    comm.status === "SETTLED"
-                      ? "success"
-                      : comm.status === "REVERSED"
-                        ? "live"
-                        : "warning"
-                  }
-                >
-                  {comm.status ?? "PENDING"}
-                </StatusBadge>
-              </article>
-            ))
+          {filteredCommissions.length ? (
+            filteredCommissions.map((comm, index) => {
+              const commissionId = idOf(comm);
+              const expanded = expandedCommissionIds.has(commissionId);
+              const toggleCommission = () => setExpandedCommissionIds((current) => {
+                const next = new Set(current);
+                if (next.has(commissionId)) next.delete(commissionId);
+                else next.add(commissionId);
+                return next;
+              });
+              const commissionOrder = ordersById.get(idOf(comm.orderId));
+              const commissionUser = userForOrder(commissionOrder);
+              const commissionUserId = userIdForOrder(commissionOrder);
+              return (
+                <article className={`event-row commerce-record ${expanded ? "expanded" : "collapsed"}`} key={commissionId}>
+                  <button type="button" className="commerce-record-toggle" aria-expanded={expanded} onClick={toggleCommission}>
+                    <span className="commerce-record-serial">{String(index + 1).padStart(2, "0")}</span>
+                    <div>
+                      <h3>
+                        {comm.commissionType} · {formatCurrency(comm.commissionAmount)}
+                      </h3>
+                      <p>{userIdentity(commissionUser, commissionUserId)} · {userContact(commissionUser)}</p>
+                      <p>
+                        Gross {formatCurrency(comm.grossAmount)} · Net {formatCurrency(comm.netAmount)} · Order #
+                        {idOf(comm.orderId).slice(-6)}
+                      </p>
+                      {!expanded && <small className="commerce-collapsed-summary">{comm.status ?? "PENDING"} · {comm.eventOrganizationId ? `Organization ${idOf(comm.eventOrganizationId)}` : "Fixed gym ledger"}</small>}
+                    </div>
+                  </button>
+                  {expanded && <div className="commerce-record-details">
+                    <span><b>Commission ID</b>{commissionId}</span>
+                    <span><b>User</b>{userIdentity(commissionUser, commissionUserId)}</span>
+                    <span><b>Email / mobile</b>{userContact(commissionUser)}</span>
+                    <span><b>Type</b>{comm.commissionType}</span>
+                    <span><b>Order ID</b>{idOf(comm.orderId)}</span>
+                    <span><b>Event organization</b>{idOf(comm.eventOrganizationId) || "—"}</span>
+                    <span><b>Gross</b>{formatCurrency(comm.grossAmount)}</span>
+                    <span><b>Net</b>{formatCurrency(comm.netAmount)}</span>
+                  </div>}
+                  <StatusBadge
+                    tone={
+                      comm.status === "SETTLED"
+                        ? "success"
+                        : comm.status === "REVERSED"
+                          ? "live"
+                          : "warning"
+                    }
+                  >
+                    {comm.status ?? "PENDING"}
+                  </StatusBadge>
+                </article>
+              );
+            })
           ) : (
-            <p className="muted">No commission entries generated yet.</p>
+            <p className="muted">{ledgerSearch ? "No commission entries match this search." : "No commission entries generated yet."}</p>
           )}
         </div>
       </Panel>

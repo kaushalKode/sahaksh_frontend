@@ -16,6 +16,9 @@ export interface User {
   weight?: number | null;
   avatarUrl?: string | null;
   bio?: string | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
+  whatsappNumber?: string | null;
   status?: string;
 }
 
@@ -65,6 +68,8 @@ export interface Event {
     slug: string;
     type: string;
     inviteCode?: string | null;
+    logoUrl?: string | null;
+    organization?: { logoUrl?: string | null } | null;
   }>;
   _count?: { registrations: number; competitions: number };
 }
@@ -81,8 +86,28 @@ export interface Organization {
   slug: string;
   inviteCode?: string | null;
   type: "GYM" | "CLUB" | "ACADEMY" | "TEAM" | "COMMUNITY" | "OTHER";
+  logoUrl?: string | null;
   contactEmail?: string;
   contactPhone?: string;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
+  whatsappNumber?: string | null;
+  googleMapsUrl?: string | null;
+  address?: string | null;
+  status?: "ACTIVE" | "SUSPENDED";
+  ownerName?: string | null;
+  owner?: User | null;
+  participantCount?: number;
+  visitorCount?: number;
+  _count?: { participants?: number; visitors?: number; members?: number };
+}
+
+export interface OrganizationDirectorySummary {
+  organizationId: string;
+  name: string;
+  owner?: User | null;
+  participantCount: number;
+  visitorCount: number;
   status?: "ACTIVE" | "SUSPENDED";
 }
 
@@ -91,6 +116,11 @@ export type OrganizationInput = Pick<Organization, "name" | "slug" | "type"> & {
   orgAdminUserId: string;
   contactEmail?: string;
   contactPhone?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  whatsappNumber?: string;
+  googleMapsUrl?: string;
+  address?: string;
 };
 
 export interface OrganizationMember {
@@ -99,6 +129,7 @@ export interface OrganizationMember {
   organizationId?: string;
   userId?: User | string;
   user?: User;
+  role?: string;
   status?: "ACTIVE" | "SUSPENDED" | "PENDING" | string;
   createdAt?: string;
 }
@@ -195,6 +226,8 @@ export interface Category {
   competitionId: string | Competition;
   name: string;
   code: string;
+  minWeight?: number | null;
+  maxWeight?: number | null;
   rules?: string;
   sortOrder?: number;
 }
@@ -203,6 +236,8 @@ export type CategoryInput = {
   competitionId: string;
   name: string;
   code: string;
+  minWeight?: number | null;
+  maxWeight?: number | null;
   rules?: string;
   sortOrder?: number;
 };
@@ -257,6 +292,12 @@ export interface RegistrationCompetition {
   competition?: Competition;
   categoryId?: string | Category;
   category?: Category | null;
+  registeredWeight?: number | null;
+  weighInWeight?: number | null;
+  weighInStatus?: "PENDING" | "FINALIZED" | string;
+  weighedInAt?: string | null;
+  weighedInBy?: string | User | null;
+  notes?: string | null;
   entryFee?: number;
   currency?: string;
   status?: string;
@@ -294,24 +335,34 @@ export type VerifiedResultEditInput = {
 
 export interface CompetitionVotesResponse {
   supports: Array<{
+    _id: string;
+    supports: number;
     participantId?: string;
     participant?: Participant;
     count?: number;
     supportCount?: number;
   }>;
-  liveAudienceScores: {
-    average?: number | null;
-    avg?: number | null;
-    count?: number;
-    total?: number;
-  };
+  liveAudienceScores: Array<{ _id: string; average: number | null; total: number; votes: number }>;
+  competitionLiveAudienceScore: { average: number | null; total: number; count: number };
 }
 
 export interface PublicLeaderboardResponse {
   results: Result[];
   entries: RegistrationCompetition[];
+  categoryLeaderboards?: Array<{
+    competition?: Competition;
+    category?: Category | null;
+    results?: Result[];
+    categories?: Array<{
+      category: Category | null;
+      entries: RegistrationCompetition[];
+      results: Result[];
+    }>;
+    uncategorizedEntries?: RegistrationCompetition[];
+  }>;
   preEventSupports: unknown[];
   liveAudienceScores: unknown[];
+  gymLeaderboard?: Array<{ organizationId: string; name: string; slug: string; logoUrl?: string | null; score: number; points: number; votes: number; participants: number }>;
 }
 
 export interface OrderItem {
@@ -358,6 +409,19 @@ export interface CheckoutSession {
   currency: string;
   checkoutUrl: string | null;
   mode: string;
+}
+
+export interface RazorpayOrder {
+  order_id: string;
+  amount: number;
+  currency: string;
+  key_id: string;
+}
+
+export interface RazorpayVerificationResult {
+  verified: boolean;
+  payment: Payment;
+  tickets?: Ticket[];
 }
 
 export interface MockPaymentResult {
@@ -432,7 +496,10 @@ export interface TicketCompetitionInfo {
   name?: string;
   type?: string;
   status?: string;
-  category?: { id: string; name: string; code: string } | null;
+  registeredWeight?: number | null;
+  weighInWeight?: number | null;
+  weighInStatus?: "PENDING" | "FINALIZED" | string;
+  category?: { id: string; name: string; code: string; minWeight?: number | null; maxWeight?: number | null } | null;
 }
 
 export interface TicketHolderInfo {
@@ -461,6 +528,7 @@ export interface Ticket {
   status?: "VALID" | "USED" | "CANCELLED" | "REFUNDED" | string;
   issuedAt?: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface TicketQr {
@@ -497,8 +565,18 @@ export interface MediaItem {
   storageKey?: string;
   title?: string;
   visibility?: "PUBLIC" | "PRIVATE";
+  moderationStatus?: "PENDING" | "APPROVED" | "REJECTED";
+  moderatedAt?: string | null;
+  moderationNote?: string | null;
   metadata?: Record<string, unknown>;
   createdAt?: string;
+  uploaderUserId?: string;
+  uploader?: { id?: string; name?: string; username?: string | null; avatarUrl?: string | null };
+  caption?: string;
+  tags?: string[];
+  likeCount?: number;
+  commentCount?: number;
+  likedByMe?: boolean;
 }
 
 export type MediaInput = {
@@ -508,6 +586,20 @@ export type MediaInput = {
   visibility?: "PUBLIC" | "PRIVATE";
   storageKey?: string;
 };
+
+export interface MediaComment {
+  id: string;
+  mediaId: string;
+  body: string;
+  createdAt: string;
+  author?: {
+    id: string;
+    name: string;
+    username?: string | null;
+    avatarUrl?: string | null;
+    organizationMembers?: Array<{ organization?: { id?: string; name?: string | null; slug?: string } | null }>;
+  };
+}
 
 export interface OrganizationInvite {
   organizationId: string;
@@ -538,6 +630,11 @@ export interface RosterParticipantRow {
     name: string;
     type: string;
     category?: string | null;
+    categoryId?: string | null;
+    categoryDetails?: Category | null;
+    registeredWeight?: number | null;
+    weighInWeight?: number | null;
+    weighInStatus?: "PENDING" | "FINALIZED" | string;
     status: string;
     entryFee: number;
     currency: string;
@@ -581,6 +678,15 @@ export interface PublicOrganizationJoinResponse {
     slug: string;
     type: string;
     inviteCode?: string | null;
+    logoUrl?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    facebookUrl?: string | null;
+    instagramUrl?: string | null;
+    whatsappNumber?: string | null;
+    googleMapsUrl?: string | null;
+    address?: string | null;
+    admin?: { name?: string | null; email?: string | null; phone?: string | null } | null;
   };
   events: Array<{
     eventOrganizationId: string;
@@ -609,7 +715,13 @@ export interface CommentItem {
   participantId: string;
   body: string;
   createdAt: string;
-  author?: { id: string; name: string; username?: string | null; avatarUrl?: string | null };
+  author?: {
+    id: string;
+    name: string;
+    username?: string | null;
+    avatarUrl?: string | null;
+    organizationMembers?: Array<{ organization?: { id?: string; name?: string | null; slug?: string } | null }>;
+  };
   participant?: {
     id: string;
     displayName?: string | null;
@@ -645,10 +757,22 @@ export interface PublicCompetitionParticipant {
   username?: string | null;
   age?: number | null;
   weight?: number | null;
+  registeredWeight?: number | null;
+  weighInWeight?: number | null;
+  weighInStatus?: "PENDING" | "FINALIZED" | string;
   avatarUrl?: string | null;
   bio?: string | null;
-  organization?: { id: string; name: string; slug: string } | null;
-  category?: { id: string; name: string; code: string } | null;
+  facebookUrl?: string | null;
+  instagramUrl?: string | null;
+  whatsappNumber?: string | null;
+  organization?: { id: string; name: string; slug: string; type?: string; inviteCode?: string | null; logoUrl?: string | null } | null;
+  category?: {
+    id: string;
+    name: string;
+    code: string;
+    minWeight?: number | null;
+    maxWeight?: number | null;
+  } | null;
   supportCount: number;
   result?: Result | null;
 }
@@ -657,6 +781,11 @@ export interface PublicCompetitionViewResponse {
   event: Event;
   competition: Competition;
   participants: PublicCompetitionParticipant[];
+  categoryGroups?: Array<{
+    category: Category | null;
+    participants: PublicCompetitionParticipant[];
+  }>;
+  uncategorizedParticipants?: PublicCompetitionParticipant[];
   liveAudienceScores: { average: number | null; count: number };
   comments: CommentItem[];
 }
@@ -670,6 +799,9 @@ export interface PublicParticipantProfileResponse {
     weight?: number | null;
     avatarUrl?: string | null;
     bio?: string | null;
+    facebookUrl?: string | null;
+    instagramUrl?: string | null;
+    whatsappNumber?: string | null;
   };
   stats: {
     totalEvents: number;
@@ -685,6 +817,9 @@ export interface PublicParticipantProfileResponse {
     competitions: Array<{
       id: string;
       status: string;
+      registeredWeight?: number | null;
+      weighInWeight?: number | null;
+      weighInStatus?: "PENDING" | "FINALIZED" | string;
       competition: Competition;
       category?: Category | null;
       result?: Result | null;
@@ -720,4 +855,5 @@ export interface MyEventsResponse {
 export interface ApiError {
   message: string;
   details?: Record<string, unknown>;
+  status?: number;
 }

@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { QrTicketPass } from "../../components/QrCodeCard";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { authApi } from "../../features/auth/auth";
-import { useMyTickets } from "../../features/events/hooks";
+import { useMyMedia, useMyTickets, useUploadAvatar } from "../../features/events/hooks";
 import { idOf } from "../../utils/format";
 import { SessionShell } from "../../layouts/SessionShell";
 
@@ -32,6 +32,11 @@ export default function AccountPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const myTickets = useMyTickets();
+  const myMedia = useMyMedia(Boolean(session));
+  const uploadAvatar = useUploadAvatar();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const form = useForm<FormValues>({ resolver: zodResolver(schema) });
   useEffect(() => {
     if (session) {
@@ -57,11 +62,18 @@ export default function AccountPage() {
       navigate("/login", { replace: true });
     },
   });
+  const changePassword = useMutation({
+    mutationFn: authApi.changePassword,
+    onSuccess: () => {
+      clearSession();
+      navigate("/login", { replace: true, state: { message: "Password updated. Please sign in with your new password." } });
+    },
+  });
 
   if (isRestoring) return <LoadingState />;
   if (!session) return <ErrorState message="Your session has ended." />;
 
-  const previewAvatar = form.watch("avatarUrl");
+  const previewAvatar = session.user.avatarUrl || form.watch("avatarUrl");
 
   return (
     <SessionShell>
@@ -140,8 +152,20 @@ export default function AccountPage() {
               <input type="number" step="0.1" min={20} max={400} {...form.register("weight")} />
             </label>
             <label className="full-span">
-              DP / Avatar image URL
-              <input type="url" placeholder="https://..." {...form.register("avatarUrl")} />
+              Display picture
+              <input
+                className="file-input"
+                type="file"
+                accept="image/*"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) uploadAvatar.mutate(file);
+                }}
+                disabled={uploadAvatar.isPending}
+              />
+              <small className="muted">JPG, PNG, WEBP or GIF up to 10 MB.</small>
+              {uploadAvatar.error && <small className="field-error" role="alert">{(uploadAvatar.error as { message?: string }).message}</small>}
+              {uploadAvatar.isSuccess && <small className="success-message" role="status">Display picture uploaded.</small>}
             </label>
             <label className="full-span">
               Bio
@@ -166,6 +190,34 @@ export default function AccountPage() {
               <Button type="button" className="secondary" disabled={logout.isPending} onClick={() => logout.mutate()}>Sign out</Button>
             </div>
           </form>
+        </Panel>
+        <Panel title="Reset password" eyebrow="Replace your temporary password">
+          <form className="form-grid" onSubmit={(event) => {
+            event.preventDefault();
+            changePassword.mutate({ currentPassword, newPassword, confirmPassword });
+          }}>
+            <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
+            <label>New password<input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required /><small className="muted">At least 8 characters.</small></label>
+            <label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
+            {changePassword.error && <p className="field-error" role="alert">{(changePassword.error as { message?: string }).message ?? "Unable to update password."}</p>}
+            <Button disabled={changePassword.isPending}>{changePassword.isPending ? "Updating…" : "Update password"}</Button>
+          </form>
+        </Panel>
+        <Panel title="My uploaded event photos" eyebrow="Public event pool">
+          {myMedia.isLoading && <p className="muted">Loading your uploads…</p>}
+          {myMedia.data?.length ? (
+            <div className="media-grid">
+              {myMedia.data.map((media) => (
+                <figure className="media-card" key={media.id ?? media._id}>
+                  <img src={media.url} alt={media.caption || media.title || "Uploaded event photo"} />
+                  <figcaption>
+                    <strong>{media.title || "Event photo"}</strong>
+                    <span>{media.visibility} · ♥ {media.likeCount ?? 0} · comments {media.commentCount ?? 0}</span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : !myMedia.isLoading ? <p className="muted">You have not uploaded any event photos yet.</p> : null}
         </Panel>
         <Panel title="Assigned access" eyebrow="Roles" className="account-access">
           <div className="role-list">

@@ -1,6 +1,14 @@
 import api from "../../services/api/client";
 import type { AuthSession } from "../../types/api";
 export const authApi = {
+  requestEmailCode: (email: string) =>
+    api.post<{ verificationId: string; expiresAt: string }>("/auth/email/request-code", { email }).then((r) => r.data),
+  verifyEmailCode: (payload: { verificationId: string; code: string }) =>
+    api.post<{ verified: boolean; verificationId: string; email: string }>("/auth/email/verify-code", payload).then((r) => r.data),
+  requestWhatsappOtp: (phone: string) =>
+    api.post<{ verificationId: string; expiresAt: string }>("/auth/whatsapp/request-otp", { phone }).then((r) => r.data),
+  verifyWhatsappOtp: (payload: { verificationId: string; code: string }) =>
+    api.post<{ verified: boolean; verificationId: string; phone: string }>("/auth/whatsapp/verify-otp", payload).then((r) => r.data),
   login: (payload: {
     identifier?: string;
     email?: string;
@@ -21,8 +29,13 @@ export const authApi = {
     weight?: number;
     avatarUrl?: string;
     bio?: string;
+    facebookUrl?: string;
+    instagramUrl?: string;
+    whatsappNumber?: string;
     email?: string;
     phone?: string;
+    phoneVerificationId?: string;
+    emailVerificationId?: string;
     password: string;
     role?: "PARTICIPANT" | "VISITOR";
   }) =>
@@ -41,6 +54,11 @@ export const authApi = {
     weight?: number;
     avatarUrl?: string;
     bio?: string;
+    facebookUrl?: string;
+    instagramUrl?: string;
+    whatsappNumber?: string;
   }) => api.patch<AuthSession["user"]>("/users/me", payload).then((r) => r.data),
+  changePassword: (payload: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
+    api.patch<{ status: string }>("/users/me/password", payload).then((r) => r.data),
   logout: () => api.post("/auth/logout"),
 };

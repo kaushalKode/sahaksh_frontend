@@ -19,7 +19,7 @@ export function CompetitionSettings({ events }: { events: Event[] }) {
         <form className="form-grid" onSubmit={save}>
           <label>Event<select value={eventId} onChange={(event) => { setEventId(event.target.value); setEditingId(""); setForm(blank); }} required><option value="">Select event</option>{events.map((event) => <option key={idOf(event)} value={idOf(event)}>{event.name}</option>)}</select></label>
           <label>Competition name<input value={form.name} onChange={(event) => set("name", event.target.value)} required /></label>
-          <label>Slug<input value={form.slug ?? ""} onChange={(event) => set("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} required /></label>
+          <label>Public name<input value={form.slug ?? ""} onChange={(event) => set("slug", event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} required /></label>
           <label>Type<input value={form.type} onChange={(event) => set("type", event.target.value)} required /></label>
           <label>Status<select value={form.status ?? "DRAFT"} onChange={(event) => set("status", event.target.value)}><option value="DRAFT">Draft</option><option value="OPEN">Open</option><option value="LIVE">Live</option><option value="CLOSED">Closed</option><option value="CANCELLED">Cancelled</option></select></label>
           <label className="checkbox-label"><input type="checkbox" checked={form.votingEnabled ?? false} onChange={(event) => set("votingEnabled", event.target.checked)} /> Enable audience voting</label>

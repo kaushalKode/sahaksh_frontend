@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Building2, Link2, Users } from "lucide-react";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useUiStore } from "../../app/store/uiStore";
@@ -20,6 +21,7 @@ import {
   useUpdateOrganizationMember,
 } from "../../features/organizations/hooks";
 import type { Organization } from "../../types/api";
+import { organizationsApi } from "../../services/api/organizations";
 import { displayName, errorMessage, formatCurrency, idOf, organizationName } from "../../utils/format";
 
 const blank = {
@@ -30,6 +32,7 @@ const blank = {
   contactEmail: "",
   contactPhone: "",
   adminName: "",
+  adminUsername: "",
   adminEmail: "",
   adminPhone: "",
   adminPassword: "",
@@ -96,6 +99,14 @@ export default function OrganizationsPage() {
   const members = useOrganizationMembers(owner ? activeOrgId : undefined);
   const orgAnalytics = useOrganizationAnalytics(owner ? activeOrgId : undefined);
   const orgCommissions = useOrganizationCommissions(owner ? activeOrgId : undefined);
+  const directorySummary = useQuery({
+    queryKey: ["organizations", "directory-summary"],
+    queryFn: ({ signal }) => organizationsApi.directorySummary(signal),
+  });
+  const directoryDetailsById = useMemo(
+    () => new Map((directorySummary.data ?? []).map((item) => [item.organizationId, item])),
+    [directorySummary.data],
+  );
 
   if (events.isLoading || organizations.isLoading) return <LoadingState />;
   if (events.error || organizations.error) {
@@ -135,6 +146,7 @@ export default function OrganizationsPage() {
                 },
                 admin: {
                   name: form.adminName,
+                  username: form.adminUsername || undefined,
                   email: form.adminEmail || undefined,
                   phone: form.adminPhone || undefined,
                   password: form.adminPassword,
@@ -168,7 +180,7 @@ export default function OrganizationsPage() {
             />
           </label>
           <label>
-            Slug
+            Public name
             <input
               value={form.slug}
               onChange={(event) =>
@@ -216,6 +228,10 @@ export default function OrganizationsPage() {
             />
           </label>
           <label>
+            Username
+            <input value={form.adminUsername} onChange={(event) => set("adminUsername", event.target.value)} placeholder="gym_admin_01" required />
+          </label>
+          <label>
             Email
             <input
               type="email"
@@ -258,25 +274,21 @@ export default function OrganizationsPage() {
       </Panel>
 
       <Panel title="Accessible organizations" eyebrow="Directory & event linking" className="event-directory">
-        <div className="event-list">
+        <div className="table-scroll">
+          <table className="roster-table organization-table">
+            <thead><tr><th>Gym</th><th>Owner</th><th>Contact</th><th>Participants</th><th>Visitors</th><th>Status</th><th /></tr></thead>
+            <tbody>
           {organizations.data?.length ? (
             organizations.data.map((organization) => {
               const oId = idOf(organization);
               const active = activeOrgId === oId;
+              const directoryDetails = directoryDetailsById.get(oId);
               return (
-                <article className="event-row" key={oId}>
-                  <div>
-                    <h3>{organization.name}</h3>
-                    <p>
-                      {organization.type} ·{" "}
-                      {organization.contactEmail || organization.contactPhone || "No contact supplied"}
-                    </p>
-                  </div>
-                  <div className="row-actions">
+                <tr key={oId}><td><strong>{organization.name}</strong><small className="muted">{organization.type}</small></td><td>{directoryDetails?.owner?.name ?? organization.ownerName ?? organization.owner?.name ?? "—"}</td><td>{organization.contactPhone || organization.contactEmail || "—"}</td><td>{directoryDetails?.participantCount ?? organization.participantCount ?? organization._count?.participants ?? "—"}</td><td>{directoryDetails?.visitorCount ?? organization.visitorCount ?? organization._count?.visitors ?? "—"}</td><td>
                     <StatusBadge tone={organization.status === "SUSPENDED" ? "warning" : "success"}>
                       {organization.status ?? "ACTIVE"}
                     </StatusBadge>
-                    {owner && (
+                    </td><td>{owner && (
                       <Button
                         type="button"
                         className={active ? "" : "secondary"}
@@ -284,14 +296,13 @@ export default function OrganizationsPage() {
                       >
                         {active ? "Inspecting" : "Inspect"}
                       </Button>
-                    )}
-                  </div>
-                </article>
+                    )}</td></tr>
               );
             })
           ) : (
-            <p className="muted">No organizations are accessible for this account.</p>
+            <tr><td colSpan={7} className="muted">No organizations are accessible for this account.</td></tr>
           )}
+            </tbody></table>
         </div>
 
         <p className="eyebrow form-section-title">Link existing organization to active event</p>
@@ -406,7 +417,7 @@ export default function OrganizationsPage() {
                 />
               </label>
               <label>
-                Slug
+                Public name
                 <input
                   value={editOrgForm.slug ?? ""}
                   onChange={(e) =>

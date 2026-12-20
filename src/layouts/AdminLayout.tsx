@@ -13,39 +13,49 @@ import {
   Ticket,
   Trophy,
   Users,
+  UsersRound,
   X,
+  ListTodo,
 } from "lucide-react";
 import { useEffect } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
 import { useUiStore } from "../app/store/uiStore";
 import sahakshLogo from "../assets/sahaksh-league-logo.png";
 import { useAuth } from "../features/auth/AuthProvider";
 import { isOwner } from "../features/auth/permissions";
 import { useEvents } from "../features/events/hooks";
+import { ScrollToTop } from "../components/ScrollToTop";
 
 const nav = [
-  { label: "Command Center", icon: LayoutDashboard, to: "/admin" },
+  { label: "Command Center", icon: LayoutDashboard, to: "/admin", ownerOnly: true },
+  { label: "Event workspace", icon: ListTodo, to: "/admin/workspace" },
   { label: "Event Management", icon: CalendarDays, to: "/admin/events" },
-  { label: "Pricing & Tickets", icon: Ticket, to: "/admin/pricing" },
+  { label: "Pricing & Tickets", icon: Ticket, to: "/admin/pricing", ownerOnly: true },
+  { label: "Check-in", icon: Ticket, to: "/admin/checkins" },
   { label: "Competitions & Scoring", icon: Medal, to: "/admin/competitions" },
   { label: "Leaderboard & Results", icon: Trophy, to: "/admin/results" },
-  { label: "Participants & Rosters", icon: Users, to: "/admin/participants" },
+  { label: "Participants & Rosters", icon: Users, to: "/admin/participants", ownerOnly: true },
   { label: "Organizations & Gyms", icon: ClipboardList, to: "/admin/organizations" },
+  { label: "Tasks & Operations", icon: ListTodo, to: "/admin/operations" },
+  { label: "User Data Cleanup", icon: UsersRound, to: "/admin/users", ownerOnly: true },
   {
     label: "Financials & Commerce",
     icon: CircleDollarSign,
     to: "/admin/commerce",
+    ownerOnly: true,
   },
 ];
 
 export function AdminLayout() {
   const { navigationOpen, setNavigationOpen, activeEventId, setActiveEventId } = useUiStore();
   const { session } = useAuth();
+  const location = useLocation();
   const { data: events } = useEvents();
   const roleLabel = isOwner(session ?? undefined) ? "OWNER" : "EVENT ADMIN";
+  const owner = isOwner(session ?? undefined);
 
   useEffect(() => {
-    if (!activeEventId && events?.length) {
+    if (events?.length && !events.some(event => (event.id ?? event._id) === activeEventId)) {
       const firstId = events[0].id ?? events[0]._id;
       if (firstId) setActiveEventId(firstId);
     }
@@ -62,6 +72,7 @@ export function AdminLayout() {
 
   return (
     <div className="app-shell">
+      <ScrollToTop />
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
@@ -93,7 +104,7 @@ export function AdminLayout() {
         </div>
         <p className="nav-title">Operations &amp; telemetry</p>
         <nav aria-label="Admin sections">
-          {nav.map(({ label, icon: Icon, to }) => (
+          {nav.filter((item) => !item.ownerOnly || owner).map(({ label, icon: Icon, to }) => (
             <NavLink
               end={to === "/admin"}
               to={to}
@@ -171,7 +182,7 @@ export function AdminLayout() {
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
-          <Outlet />
+          {!owner && location.pathname === "/admin" ? <Navigate to="/admin/workspace" replace /> : <Outlet />}
         </main>
       </div>
       <div

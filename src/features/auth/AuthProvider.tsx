@@ -26,13 +26,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const clearSession = () => {
     localStorage.removeItem(tokenKey);
     setToken(null);
-    queryClient.removeQueries({ queryKey: ["auth", "session"] });
+    queryClient.clear();
   };
   const startSession = (nextToken: string) => {
     localStorage.setItem(tokenKey, nextToken);
     // A different user may have logged in after logout. Do not let their
     // cached /auth/me response determine the next user's role-based route.
-    queryClient.removeQueries({ queryKey: ["auth", "session"] });
+    queryClient.clear();
     setToken(nextToken);
   };
 

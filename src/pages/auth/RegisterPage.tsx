@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Button } from "../../components/ui";
@@ -29,7 +30,25 @@ type FormValues = z.infer<typeof schema>;
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { startSession } = useAuth();
+  const [verificationId, setVerificationId] = useState("");
+  const [otp, setOtp] = useState("");
+  const [verifiedPhone, setVerifiedPhone] = useState("");
+  const [otpMessage, setOtpMessage] = useState("");
+  const [emailId, setEmailId] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
+  const [emailExpiresAt, setEmailExpiresAt] = useState("");
+  const [emailRequestedAt, setEmailRequestedAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { role: "PARTICIPANT" } });
+  const phone = form.watch("phone");
+  const email = form.watch("email")?.trim().toLowerCase() ?? "";
+  useEffect(() => { setEmailId(""); setEmailCode(""); setVerifiedEmail(""); setEmailExpiresAt(""); }, [email]);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  const requestEmail = useMutation({ mutationFn: authApi.requestEmailCode, onSuccess: (result, requestedEmail) => { if ((form.getValues("email") ?? "").trim().toLowerCase() !== requestedEmail) return; setEmailId(result.verificationId); setEmailExpiresAt(result.expiresAt); setVerifiedEmail(""); setEmailRequestedAt(Date.now()); } });
+  const verifyEmail = useMutation({ mutationFn: authApi.verifyEmailCode, onSuccess: result => { if (result.verified && result.verificationId === emailId && result.email.trim().toLowerCase() === (form.getValues("email") ?? "").trim().toLowerCase()) setVerifiedEmail(result.email.trim().toLowerCase()); } });
+  const requestOtp = useMutation({ mutationFn: authApi.requestWhatsappOtp, onSuccess: (result) => { setVerificationId(result.verificationId); setOtpMessage("OTP sent on WhatsApp. It expires in 5 minutes."); } });
+  const verifyOtp = useMutation({ mutationFn: authApi.verifyWhatsappOtp, onSuccess: (result) => { setVerifiedPhone(result.phone); setOtpMessage("WhatsApp number verified."); } });
   const registerUser = useMutation({
     mutationFn: authApi.register,
     onSuccess: async ({ token }) => {
@@ -42,8 +61,10 @@ export default function RegisterPage() {
     username: values.username || undefined,
     age: Number.isFinite(values.age) ? values.age : undefined,
     weight: Number.isFinite(values.weight) ? values.weight : undefined,
-    email: values.email || undefined,
+    email: values.email?.trim().toLowerCase() || undefined,
+    emailVerificationId: values.email ? emailId : undefined,
     phone: values.phone || undefined,
+    phoneVerificationId: values.phone ? verificationId : undefined,
     password: values.password,
     role: values.role,
   }))}>
@@ -62,6 +83,7 @@ export default function RegisterPage() {
         </small>
       )}
     </label>
+    {email && <div className="form-grid"><p>Verify your email before registering. Codes expire after five minutes; resend is available after 60 seconds.</p><Button type="button" className="secondary" disabled={requestEmail.isPending || now < emailRequestedAt + 60000} onClick={() => requestEmail.mutate(email)}>Send email code</Button><label>Verification code<input inputMode="numeric" autoComplete="one-time-code" value={emailCode} onChange={e => setEmailCode(e.target.value)} /></label><Button type="button" disabled={!emailId || verifyEmail.isPending || (emailExpiresAt ? now >= new Date(emailExpiresAt).getTime() : false)} onClick={() => verifyEmail.mutate({ verificationId: emailId, code: emailCode })}>Verify email</Button>{verifiedEmail === email && now < new Date(emailExpiresAt).getTime() && <small role="status">Email verified.</small>}{emailExpiresAt && now >= new Date(emailExpiresAt).getTime() && <small>Code expired. Request another code.</small>}{(requestEmail.error || verifyEmail.error) && <small className="field-error" role="alert">{(requestEmail.error || verifyEmail.error as { message?: string })?.message || "Email verification failed."}</small>}</div>}
     <label>
       Unique username (optional)
       <input
@@ -109,6 +131,12 @@ export default function RegisterPage() {
         </small>
       )}
     </label>
+    {phone && verifiedPhone !== phone && <div className="form-inline-two">
+      <Button type="button" className="secondary" disabled={requestOtp.isPending} onClick={() => requestOtp.mutate(phone)}>Send WhatsApp OTP</Button>
+      <label>OTP<input inputMode="numeric" value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="6-digit code" /></label>
+      <Button type="button" disabled={!verificationId || verifyOtp.isPending} onClick={() => verifyOtp.mutate({ verificationId, code: otp })}>Verify number</Button>
+    </div>}
+    {phone && <small className={verifiedPhone === phone ? "success-message" : "muted"}>{otpMessage || "Verify this number through WhatsApp before creating your profile."}</small>}
     <label>
       Account type
       <select {...form.register("role")}>
@@ -136,6 +164,6 @@ export default function RegisterPage() {
         {(registerUser.error as { message?: string }).message ?? "Unable to create the account."}
       </p>
     )}
-    <Button disabled={registerUser.isPending}>{registerUser.isPending ? "Creating account…" : "Create account"}</Button><p className="auth-link">Already registered? <Link to="/login">Sign in</Link></p>
+    <Button disabled={registerUser.isPending || Boolean(phone && verifiedPhone !== phone) || Boolean(email && (verifiedEmail !== email || now >= new Date(emailExpiresAt).getTime()))}>{registerUser.isPending ? "Creating account…" : "Create account"}</Button><p className="auth-link">Already registered? <Link to="/login">Sign in</Link></p>
   </form></AuthShell>;
 }
