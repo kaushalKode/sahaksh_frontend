@@ -1,9 +1,9 @@
-import { ArrowRight, CalendarDays, Flame, Images, MapPin, QrCode, Trophy, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Flame, Images, MapPin, QrCode, Trophy, Users } from "../../components/LeagueIcons";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useMemo } from "react";
-import heroAthletesImg from "../../assets/hero-athletes.jpg";
+import heroAthletesImg from "../../assets/anime-competition-gymwear.jpg";
 import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { PublicLayout } from "../../components/PublicLayout";
 import { SahakshBrandSections } from "../../components/SahakshBrandSections";
@@ -16,6 +16,7 @@ import { usePublicEvents, usePublicLeaderboard } from "../../features/events/hoo
 import { operationsApi, type Sponsor } from "../../services/api/operations";
 import { eventsApi } from "../../services/api/events";
 import { GymDetailsModal } from "../../components/GymDetailsModal";
+import { GymEventBanner } from "../../components/GymEventBanner";
 import { formatDateTime, idOf } from "../../utils/format";
 
 function formatVenue(event: { venue?: string | { name?: string | null; city?: string | null } | null; venueName?: string | null; venueCity?: string | null }) {
@@ -34,6 +35,13 @@ const participantSteps = [
   "Download your Participant QR Ticket and check rules, schedule, and venue in your Participant Portal.",
 ];
 
+const gymSteps = [
+  "Choose your event and tell us about your gym and its contact person.",
+  "Share your estimated number of participants and visitors.",
+  "Send the prepared request email to the Sahaksh League team.",
+  "The event team will contact you and guide you through registration.",
+];
+
 const visitorSteps = [
   "Open your gym or organization's invite link / QR code (or register directly).",
   "Enter your name, unique username, age, weight, and select the event ticket quantity.",
@@ -50,10 +58,10 @@ function sponsorDestination(sponsor: Sponsor): string | undefined {
   return phoneDigits.length >= 8 ? `https://wa.me/${phoneDigits}` : undefined;
 }
 
-function HeroSponsorStrip({ sponsors, position }: { sponsors: Sponsor[]; position: "top" | "bottom" }) {
+function HeroSponsorStrip({ sponsors }: { sponsors: Sponsor[] }) {
   if (!sponsors.length) return null;
   return (
-    <div className={`hero-sponsor-strip hero-sponsor-strip-${position}`} aria-label={`${position} sponsors`}>
+    <div className="hero-sponsor-strip hero-sponsor-strip-bottom" aria-label="Event sponsors">
       {sponsors.map((sponsor) => {
         const destination = sponsorDestination(sponsor);
         const content = (
@@ -83,6 +91,7 @@ function HeroSponsorStrip({ sponsors, position }: { sponsors: Sponsor[]; positio
 
 export default function PublicHomePage() {
   const [photosOpen, setPhotosOpen] = useState(false);
+  const [gymRequestOpen, setGymRequestOpen] = useState(false);
   const { session } = useAuth();
   const navigate = useNavigate();
   const events = usePublicEvents();
@@ -99,8 +108,6 @@ export default function PublicHomePage() {
   const selectedGymDetails = useQuery({ queryKey: ["public", "home-gym", selectedGym?.slug], queryFn: ({ signal }) => eventsApi.publicOrganization(selectedGym!.slug, signal), enabled: Boolean(selectedGym?.slug) });
   const sponsors = useQuery({ queryKey: ["public", "sponsors"], queryFn: ({ signal }) => operationsApi.publicSponsors(signal) });
   const logoSponsors = (sponsors.data ?? []).filter((sponsor) => typeof sponsor.logoUrl === "string" && sponsor.logoUrl.trim());
-  const topSponsors = logoSponsors.slice(0, Math.ceil(logoSponsors.length / 2));
-  const bottomSponsors = logoSponsors.slice(Math.ceil(logoSponsors.length / 2));
   const gymStats = useMemo(() => {
     const stats = new Map<string, { ranking: number; participants: number; competitions: number; medals: number; gold: number; silver: number; bronze: number; categoryRankings: Array<{ name: string; participants: number; bestRank: number | null; medals: number }> }>();
     const entries = publicLeaderboard.data?.entries ?? [];
@@ -153,8 +160,9 @@ export default function PublicHomePage() {
 
   return (
     <PublicLayout>
-      {/* Hero Section with authentic athletic photography & theme-native presenter lockup */}
-      <section className="hero-showcase" aria-labelledby="home-hero-heading">
+      <GymEventBanner events={events.data ?? []} isLoading={events.isLoading} isError={events.isError} open={gymRequestOpen} onOpenChange={setGymRequestOpen} />
+      {/* Hero Section */}
+      <section className="hero-showcase home-hero-showcase" aria-labelledby="home-hero-heading">
         <img src={heroAthletesImg} alt="" className="hero-showcase-bg" aria-hidden="true" />
         <div className="public-hero">
           <div className="public-hero-copy">
@@ -182,7 +190,6 @@ export default function PublicHomePage() {
           </div>
 
           <div className="hero-showcase-side">
-            <HeroSponsorStrip sponsors={topSponsors} position="top" />
             <aside className="hero-board event-link-board" aria-label="Featured event links">
               <p className="eyebrow">{spotlightEvent ? "Event quick links" : "Explore Sahaksh League"}</p>
               <div className="event-link-title">
@@ -200,9 +207,9 @@ export default function PublicHomePage() {
                 <a className="lego-link" href="#about"><Users size={15} /> Our story</a>
               </div>
             </aside>
-            <HeroSponsorStrip sponsors={bottomSponsors} position="bottom" />
           </div>
         </div>
+        {logoSponsors.length > 0 && <div className="hero-sponsors"><span className="hero-sponsors-label">Our sponsors</span><HeroSponsorStrip sponsors={logoSponsors} /></div>}
       </section>
 
       {gyms.length > 0 && <section className="public-paths" id="gyms" aria-labelledby="gyms-heading">
@@ -313,11 +320,21 @@ export default function PublicHomePage() {
       <section className="public-paths" id="paths" aria-labelledby="paths-heading">
         <div className="section-heading" style={{ marginBottom: 18 }}>
           <p className="eyebrow">How to join</p>
-          <h2 id="paths-heading">Steps to register as a Participant or Visitor</h2>
+          <h2 id="paths-heading">Steps to register your Gym, or join as a Participant or Visitor</h2>
         </div>
-        <div className="split-page">
+        <div className="split-page registration-path-grid">
+          <aside className="hero-board registration-path-gym">
+            <StatusBadge tone="warning">01 · Gym Track</StatusBadge>
+            <strong>Register your Gym</strong>
+            <ol>
+              {gymSteps.map((step, i) => (
+                <li key={step}><span aria-hidden="true">0{i + 1}</span>{step}</li>
+              ))}
+            </ol>
+            <button type="button" className="button" onClick={() => setGymRequestOpen(true)}>Register your gym <ArrowRight size={15} aria-hidden="true" /></button>
+          </aside>
           <aside className="hero-board">
-            <StatusBadge tone="live">01 · Athlete Track</StatusBadge>
+            <StatusBadge tone="live">02 · Athlete Track</StatusBadge>
             <strong>Register as a Participant</strong>
             <ol>
               {participantSteps.map((step, i) => (
@@ -329,7 +346,7 @@ export default function PublicHomePage() {
             </ol>
           </aside>
           <aside className="hero-board">
-            <StatusBadge tone="info">02 · Spectator Track</StatusBadge>
+            <StatusBadge tone="info">03 · Spectator Track</StatusBadge>
             <strong>Register as a Visitor</strong>
             <ol>
               {visitorSteps.map((step, i) => (

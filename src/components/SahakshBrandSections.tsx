@@ -27,10 +27,10 @@ import {
   TrendingUp,
   Trophy,
   Users,
-} from "lucide-react";
+} from "./LeagueIcons";
 import { Link } from "react-router-dom";
-import arenaFloorImg from "../assets/arena-floor.jpg";
-import communityCoachingImg from "../assets/community-coaching.jpg";
+import arenaFloorImg from "../assets/anime-arena-gymwear.jpg";
+import communityCoachingImg from "../assets/anime-community-gymwear.jpg";
 import { StatusBadge } from "./ui";
 import { aboutContent, sahakshBrand, type PillarItem } from "../content/sahakshContent";
 
@@ -97,7 +97,7 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
           <figure className="about-photo-frame" style={{ margin: 0 }}>
             <img
               src={communityCoachingImg}
-              alt="Coach mentoring an athlete during strength training in a local gym"
+              alt="Illustration of a coach and teammates encouraging an athlete during training"
               loading="lazy"
             />
             <figcaption className="about-photo-caption">

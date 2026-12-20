@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { Link } from "react-router-dom";
 import sahakshLogo from "../assets/sahaksh-league-logo.png";
-import arenaFloorImg from "../assets/arena-floor.jpg";
+import arenaFloorImg from "../assets/anime-arena-gymwear.jpg";
 import { PublicBackdrop } from "../components/PublicBackdrop";
 import { ScrollToTop } from "../components/ScrollToTop";
 
@@ -24,7 +24,7 @@ export function AuthShell({ children }: PropsWithChildren) {
         <div className="auth-visual-frame">
           <img
             src={arenaFloorImg}
-            alt="Competitive fitness floor with deadlift and bench press stage"
+            alt="Illustration of athletes approaching a fitness competition stage"
           />
           <img className="auth-visual-logo" src={sahakshLogo} alt="" aria-hidden="true" />
         </div>

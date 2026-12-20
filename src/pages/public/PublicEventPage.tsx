@@ -21,7 +21,7 @@ import {
   Ticket,
   Trophy,
   Users,
-} from "lucide-react";
+} from "../../components/LeagueIcons";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PublicLayout } from "../../components/PublicLayout";
 

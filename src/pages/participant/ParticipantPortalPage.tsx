@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ExternalLink, MapPin, Save, Trophy } from "lucide-react";
+import { CalendarDays, ExternalLink, MapPin, Save, Trophy } from "../../components/LeagueIcons";
 import { Link } from "react-router-dom";
 import { QrTicketPass } from "../../components/QrCodeCard";
 import { Button, ErrorState, LoadingState, Panel, StatCard, StatusBadge } from "../../components/ui";

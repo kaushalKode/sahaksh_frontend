@@ -16,7 +16,7 @@ import {
   UsersRound,
   X,
   ListTodo,
-} from "lucide-react";
+} from "../components/LeagueIcons";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
 import { useUiStore } from "../app/store/uiStore";

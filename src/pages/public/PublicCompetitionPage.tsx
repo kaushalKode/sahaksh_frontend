@@ -12,7 +12,7 @@ import {
   Star,
   Trophy,
   Share2,
-} from "lucide-react";
+} from "../../components/LeagueIcons";
 import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 
 import { Link, useNavigate, useParams } from "react-router-dom";

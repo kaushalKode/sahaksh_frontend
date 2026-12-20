@@ -1,6 +1,6 @@
-import { ArrowRight, QrCode, Trophy } from "lucide-react";
+import { ArrowRight, QrCode, Trophy } from "../../components/LeagueIcons";
 import { Link } from "react-router-dom";
-import heroAthletesImg from "../../assets/hero-athletes.jpg";
+import heroAthletesImg from "../../assets/anime-athletes-gymwear.jpg";
 import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { PublicLayout } from "../../components/PublicLayout";
 import { SahakshBrandSections } from "../../components/SahakshBrandSections";

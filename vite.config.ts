@@ -5,7 +5,8 @@ export default defineConfig({
   server: {
     proxy: {
       "/uploads": {
-        target: "http://192.168.1.2:3000",
+        // target: "http://192.168.1.2:3000",
+        target: "https://fabled-darkslateblue-antelope-48.hostingersite.com",
         changeOrigin: true,
       },
     },

@@ -9,7 +9,7 @@ import {
   Timer,
   Trophy,
   Users,
-} from "lucide-react";
+} from "./LeagueIcons";
 
 const backdropIcons = [
   { Icon: Dumbbell, top: "6%", left: "4%", size: 54, rotate: -18, opacity: 0.11, tone: "gold", delay: "0s" },
@@ -69,7 +69,8 @@ export function PublicBackdrop() {
           style={{
             top,
             left,
-            opacity,
+            ["--icon-opacity" as string]: opacity,
+            ["--icon-opacity-light" as string]: opacity * 2.6,
             animationDelay: delay,
             ["--icon-rot" as string]: `${rotate}deg`,
           }}

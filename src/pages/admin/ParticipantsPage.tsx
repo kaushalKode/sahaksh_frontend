@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, PlusCircle, Scale, ShieldAlert, Trash2, UserCheck, UserPlus } from "lucide-react";
+import { CheckCircle2, PlusCircle, Scale, ShieldAlert, Trash2, UserCheck, UserPlus } from "../../components/LeagueIcons";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useUiStore } from "../../app/store/uiStore";
 import { useAuth } from "../../features/auth/AuthProvider";

@@ -1,5 +1,52 @@
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&display=swap');
 
+/* Gym owner invitation */
+.gym-invite-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    min-height: 350px;
+    margin-bottom: 22px;
+    padding: clamp(26px, 4vw, 54px);
+    border: 1px solid #b58b4655;
+    border-radius: 22px;
+    background: #171310;
+    box-shadow: 0 24px 56px #0008;
+}
+.gym-invite-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(12, 10, 9, .97) 0%, rgba(15, 12, 10, .88) 43%, rgba(18, 13, 10, .25) 100%), linear-gradient(0deg, #100c0abb, transparent 70%);
+}
+.gym-invite-content { max-width: 720px; }
+.gym-invite-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; color: #f6eee0; font: 700 14px/1 'Barlow Condensed', sans-serif; letter-spacing: .12em; }
+.gym-invite-brand img { width: 54px; height: 48px; object-fit: contain; }
+.gym-invite-brand b { color: #e9b854; }
+.gym-invite-brand small { display: block; margin-top: 7px; color: #e0c38d; font: 600 9px/1.3 'IBM Plex Mono', monospace; letter-spacing: .12em; }
+.gym-invite-banner h2 { margin: 0; color: #fff8ed; font: 800 clamp(36px, 4.5vw, 62px)/.98 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: -.015em; text-wrap: balance; }
+.gym-invite-banner h2 em { color: #e7b357; font-style: normal; }
+.gym-invite-content > p { max-width: 530px; margin: 14px 0 21px; color: #f2e8dc; font-size: 15px; line-height: 1.6; }
+.gym-invite-cta { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 13px 20px; border: 1px solid #ffe5ab; border-radius: 11px; background: linear-gradient(135deg, rgba(255, 231, 183, .96), rgba(224, 167, 70, .91)); color: #24170a; box-shadow: 0 8px 30px #c9993544, inset 0 1px #fff9; backdrop-filter: blur(14px); font-weight: 700; text-align: left; transition: transform .2s ease, box-shadow .2s ease; }
+.gym-invite-cta:hover { transform: translateY(-2px); box-shadow: 0 12px 36px #dfa83e66, inset 0 1px #fff; }
+.gym-invite-cta svg { flex: none; }
+.gym-invite-note { display: block; margin-top: 12px; color: #eadcc8; font-size: 12px; line-height: 1.5; }
+.gym-request-intro { margin: 0 0 20px; color: #d5c9b9; line-height: 1.6; }
+.gym-request-form .gym-request-optional { color: #ab9d8c; font-size: 9px; }
+.gym-request-help, .gym-request-message { margin: 0; color: #d5c9b9; font-size: 13px; line-height: 1.5; }
+.gym-request-message { padding: 12px; border: 1px solid #c99a3266; border-radius: 8px; background: #c99a3214; color: #f4dfb3; }
+@media (max-width: 640px) {
+    .gym-invite-banner { min-height: 370px; padding: 25px 22px; background-position: 62% center; }
+    .gym-invite-banner::before { background: linear-gradient(90deg, rgba(12, 10, 9, .95), rgba(12, 10, 9, .68)), linear-gradient(0deg, #100c0add, transparent); }
+    .gym-invite-brand { margin-bottom: 20px; }
+    .gym-invite-banner h2 { font-size: clamp(35px, 10vw, 48px); }
+    .gym-invite-cta { width: 100%; }
+    .gym-request-form { grid-template-columns: 1fr; }
+}
+
 :root {
     font-family: Inter, Arial, sans-serif;
     color: #f4efe4;
@@ -18,6 +65,14 @@
     --inset: #101010;
     --coral: #d93b42;
     --amber: #c99a32;
+    --page-background:
+        radial-gradient(ellipse at 14% 4%, #53412e 0%, transparent 46%),
+        radial-gradient(ellipse at 86% 25%, #4a302c 0%, transparent 44%),
+        linear-gradient(135deg, #44382d 0%, #342d28 54%, #40332d 100%);
+    --light-page-background:
+        radial-gradient(ellipse at 12% 4%, #ebc58e 0%, transparent 46%),
+        radial-gradient(ellipse at 88% 20%, #e8b49b 0%, transparent 44%),
+        linear-gradient(135deg, #edcfac 0%, #e8c09e 54%, #e7b9a3 100%);
 }
 
 * {
@@ -33,7 +88,8 @@ html {
 body {
     margin: 0;
     min-width: 320px;
-    background: #0c0e10;
+    background: var(--page-background);
+    background-attachment: fixed;
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
 }
@@ -267,7 +323,7 @@ main:focus {
     padding: 20px;
     border: 1px solid #26292d;
     border-radius: 14px;
-    background: var(--panel);
+    background: radial-gradient(ellipse at 100% 0%, rgba(201, 154, 50, .10), transparent 58%), linear-gradient(145deg, #201c19, var(--panel) 70%);
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -2146,10 +2202,8 @@ code {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    background:
-        radial-gradient(circle at 84% 4%, rgba(197, 31, 39, 0.2) 0, transparent 36%),
-        radial-gradient(circle at 12% 18%, rgba(201, 154, 50, 0.14) 0, transparent 32%),
-        #191918;
+    background: var(--page-background);
+    background-attachment: fixed;
     color: var(--ivory);
 }
 
@@ -2196,6 +2250,7 @@ code {
     display: inline-grid;
     place-items: center;
     transform: rotate(var(--icon-rot, 0deg));
+    opacity: var(--icon-opacity, .1);
     animation: backdropFloat 11s ease-in-out infinite;
     will-change: transform;
 }
@@ -2428,6 +2483,22 @@ code {
     margin-top: 64px;
 }
 
+.public-paths .registration-path-grid {
+    max-width: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+}
+
+#paths-heading { max-width: none; }
+
+.registration-path-gym { display: flex; flex-direction: column; align-items: flex-start; }
+.registration-path-gym ol { width: 100%; margin-bottom: 20px; }
+.registration-path-gym .button { margin-top: auto; white-space: normal; text-align: center; }
+
+@media (max-width: 850px) {
+    .public-paths .registration-path-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .section-heading h2 {
     max-width: 18ch;
     margin: 8px 0 0;
@@ -2495,10 +2566,8 @@ code {
     min-height: 100vh;
     display: grid;
     grid-template-columns: minmax(320px, 1.05fr) minmax(380px, 1fr);
-    background:
-        radial-gradient(circle at 84% 8%, rgba(197, 31, 39, 0.14) 0, transparent 36%),
-        radial-gradient(circle at 14% 18%, rgba(201, 154, 50, 0.08) 0, transparent 34%),
-        #080808;
+    background: var(--page-background);
+    background-attachment: fixed;
 }
 
 .auth-aside,
@@ -2654,7 +2723,8 @@ code {
 
 .session-shell {
     min-height: 100vh;
-    background: #0c0e10;
+    background: var(--page-background);
+    background-attachment: fixed;
     display: flex;
     flex-direction: column;
 }
@@ -6629,3 +6699,206 @@ code {
 .event-day-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
 .event-day-grid article { background: #24262d; border: 1px solid #50525a; border-radius: .6rem; padding: 1.25rem; }
 .event-day-grid img { display: block; width: 100%; max-height: 300px; object-fit: cover; border-radius: .4rem; margin-bottom: 1rem; }
+
+/* Illustrated training-arc accents, shared by public and portal icons. */
+.lucide { filter: drop-shadow(0 1px 3px rgba(231, 169, 66, .2)); }
+.icon-badge, .pillar-icon {
+    border-radius: 4px 12px 4px 12px;
+    background: linear-gradient(135deg, rgba(201, 154, 50, .24), rgba(32, 24, 20, .9) 65%);
+    box-shadow: inset 2px 0 rgba(232, 177, 76, .48), 0 4px 18px rgba(0, 0, 0, .2);
+}
+.icon-badge.red {
+    background: linear-gradient(135deg, rgba(197, 31, 39, .28), rgba(35, 19, 20, .92) 65%);
+    box-shadow: inset 2px 0 rgba(246, 93, 88, .48), 0 4px 18px rgba(0, 0, 0, .2);
+}
+.hero-showcase-bg { filter: brightness(1.05) saturate(1.12); }
+.hero-showcase::after {
+    background: linear-gradient(95deg, rgba(12, 10, 9, .92) 0%, rgba(19, 13, 11, .67) 44%, rgba(15, 11, 10, .24) 100%), radial-gradient(circle at 82% 20%, rgba(218, 138, 43, .08), transparent 52%);
+}
+@media (max-width: 640px) {
+    .hero-showcase::after { background: linear-gradient(90deg, rgba(12, 10, 9, .90), rgba(12, 10, 9, .55)); }
+}
+
+/* Warm, understated surfaces for content cards. */
+:is(.about-story-card, .vm-card, .value-card, .pillar-card, .stakeholder-card, .commitment-card, .legal-section-card) {
+    background-image: radial-gradient(ellipse at 100% 0%, rgba(201, 154, 50, .14), transparent 60%), linear-gradient(150deg, #211c19, #151313 75%);
+    border-color: #51402f;
+}
+:is(.value-card, .pillar-card, .stakeholder-card, .commitment-card):nth-child(even) {
+    background-image: radial-gradient(ellipse at 100% 0%, rgba(197, 31, 39, .13), transparent 60%), linear-gradient(150deg, #211a19, #151313 75%);
+}
+
+/* Four individually labelled, angled discipline panels. */
+.gym-invite-banner {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    gap: clamp(20px, 3vw, 42px);
+    background: radial-gradient(circle at 80% 25%, #96552c 0%, #30201b 46%, #171310 80%);
+}
+.gym-invite-banner::before {
+    background: linear-gradient(110deg, rgba(12, 10, 9, .94), rgba(28, 18, 13, .62) 55%, rgba(42, 23, 14, .12));
+}
+.gym-exercise-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-self: stretch;
+    min-height: 270px;
+    gap: 2px;
+    overflow: hidden;
+    border-radius: 12px;
+    filter: drop-shadow(0 12px 22px #0007);
+}
+.gym-exercise {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+    clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
+}
+.gym-exercise::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(transparent, rgba(20, 10, 8, .92));
+}
+.gym-exercise span {
+    position: absolute;
+    z-index: 1;
+    right: 8%;
+    bottom: 18px;
+    left: 8%;
+    color: #fff7e7;
+    text-align: center;
+    text-transform: uppercase;
+    font: 800 clamp(12px, 1.15vw, 17px)/1 'Barlow Condensed', sans-serif;
+    text-shadow: 0 2px 6px #000;
+}
+.gym-exercise-bench { background-image: url('../assets/anime-bench-gymwear.jpg'); }
+.gym-exercise-deadlift { background-image: url('../assets/anime-deadlift-gymwear.jpg'); }
+.gym-exercise-pullups { background-image: url('../assets/anime-pullups-gymwear.jpg'); }
+.gym-exercise-pushups { background-image: url('../assets/anime-pushups-gymwear.jpg'); }
+@media (max-width: 800px) {
+    .gym-invite-banner { grid-template-columns: 1fr; }
+    .gym-exercise-grid { min-height: 230px; }
+}
+@media (max-width: 480px) {
+    .gym-exercise-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 340px; }
+    .gym-exercise span { font-size: 16px; }
+}
+
+/* Keep the home illustration visible and the sponsors together below the hero. */
+.home-hero-showcase .hero-showcase-bg { opacity: 1; }
+.home-hero-showcase::after {
+    background: linear-gradient(90deg, rgba(12, 10, 9, .89) 0%, rgba(17, 12, 10, .54) 43%, rgba(17, 12, 10, .13) 100%);
+}
+.home-hero-showcase .hero-board {
+    background: linear-gradient(155deg, rgba(25, 21, 19, .68), rgba(16, 14, 12, .56));
+    backdrop-filter: blur(3px) saturate(115%);
+    -webkit-backdrop-filter: blur(3px) saturate(115%);
+}
+.hero-sponsors {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(232, 207, 164, .24);
+}
+.hero-sponsors-label {
+    color: #f0dfc0;
+    font: 600 10px/1.3 'IBM Plex Mono', monospace;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+.hero-sponsor-card {
+    padding: 8px;
+    border: 1px solid rgba(237, 208, 157, .44);
+    border-radius: 12px;
+    background: rgba(30, 25, 21, .88);
+    box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 5px 16px #0005;
+}
+@media (max-width: 720px) {
+    .home-hero-showcase .hero-showcase-bg { opacity: .92; object-position: 66% center; }
+    .home-hero-showcase::after { background: linear-gradient(180deg, rgba(12, 10, 9, .84), rgba(15, 11, 9, .48) 58%, rgba(15, 11, 9, .78)); }
+    .hero-sponsors { margin-top: 20px; }
+}
+
+/* A single warm accent for procedural and category cards. */
+.journey-stage:is(.stage-0, .stage-1, .stage-2, .stage-3) {
+    border-color: rgba(201, 154, 50, .30);
+    background: linear-gradient(155deg, #2a241c, #171512 72%);
+}
+.journey-stage:is(.stage-0, .stage-1, .stage-2, .stage-3)::before {
+    height: 3px;
+    background: linear-gradient(90deg, #b9904a, rgba(185, 144, 74, .16));
+}
+.journey-stage:is(.stage-0, .stage-1, .stage-2, .stage-3) :is(.card-bg-icon, .journey-stage-code, .journey-details-list svg) { color: #d0b078; }
+.journey-stage:is(.stage-0, .stage-1, .stage-2, .stage-3) .journey-node {
+    background: #29251e;
+    border-color: #6d5c3e;
+    color: #e2c58d;
+}
+.journey-stage:is(.stage-0, .stage-1, .stage-2, .stage-3) .journey-node.is-current {
+    background: #c6a365;
+    border-color: #e2c58d;
+    color: #21190e;
+    box-shadow: 0 0 0 3px rgba(201, 154, 50, .13);
+}
+.journey-stage:is(.stage-0, .stage-1, .stage-2, .stage-3) .journey-track-line { background: linear-gradient(90deg, rgba(201, 154, 50, .48), rgba(201, 154, 50, .08)); }
+.journey-stage .badge { background: #302a20; border-color: #6b5a3f; color: #e4c895; }
+.commitment-card[class*="commitment-"] {
+    border-color: rgba(201, 154, 50, .25);
+    border-left-color: #a98953;
+    background: linear-gradient(155deg, #27221b, #151412 72%);
+}
+.commitment-card[class*="commitment-"] :is(.commitment-lead-icon, .card-bg-icon) { color: #c3a371; }
+.category-group-block:nth-child(n) .participant-card {
+    background: linear-gradient(155deg, #30291f, #1c1915 76%);
+    border-color: #514634;
+}
+.public-page .gym-home-card {
+    background: radial-gradient(ellipse at 50% 0%, rgba(201, 154, 50, .18), transparent 68%), linear-gradient(155deg, #30291f, #1c1915);
+    border-color: #796343;
+    box-shadow: 0 12px 28px rgba(63, 37, 21, .22), inset 0 1px 0 rgba(255, 230, 185, .08);
+}
+.public-page .gym-home-card:hover, .public-page .gym-home-card:focus-visible {
+    border-color: #d0ab6c;
+    box-shadow: 0 16px 32px rgba(63, 37, 21, .3), inset 0 1px 0 rgba(255, 230, 185, .15);
+}
+:is(.invite-qr-card, .qr-ticket-card):is(.qr-variant-organization, .qr-variant-participant, .qr-variant-visitor) {
+    border-color: rgba(201, 154, 50, .36);
+    border-top: 3px solid #a98c5e;
+}
+.invite-qr-card:is(.qr-variant-participant, .qr-variant-visitor) :is(.invite-qr-brand span, .invite-qr-org span) { color: #d8bb89; }
+
+/* A light canvas keeps the landing and about sections bright while the
+   existing dark cards and banners retain their own contrast. */
+.public-page:has(.content-section) {
+    background: var(--light-page-background);
+    background-attachment: fixed;
+}
+.public-page:has(.content-section) :is(.section-header-row h2, .section-heading h2) {
+    color: #342018;
+    text-shadow: none;
+}
+.public-page:has(.content-section) :is(.section-header-row .eyebrow, .section-heading .eyebrow) { color: #874c30; }
+.public-page:has(.content-section) :is(.section-subtitle, .journey-public-note, .public-paths > .muted) { color: #604b3d; }
+.public-page:has(.content-section) .section-header-row .tagline-strip,
+.public-page:has(.content-section) .section-header-row .tagline-strip span { color: #765029; }
+.public-page:has(.content-section) .public-footer { color: #665044; border-top-color: #cdb8a2; }
+.public-page:has(.content-section) .public-footer :is(.footer-presenter, .footer-email) { color: #834620; }
+.public-page:has(.content-section) .public-footer a:hover { color: #40271c; }
+.public-page:has(.content-section) .backdrop-icon {
+    opacity: var(--icon-opacity-light, .26);
+}
+.public-page:has(.content-section) .backdrop-icon.tone-gold { color: #80501e; }
+.public-page:has(.content-section) .backdrop-icon.tone-red { color: #8b3c2e; }
+.public-page:has(.content-section) .backdrop-icon.tone-ivory { color: #775744; }
+.public-page:has(.content-section) .backdrop-trails path:nth-child(1) { stroke: rgba(128, 80, 30, .35); }
+.public-page:has(.content-section) .backdrop-trails path:nth-child(2) { stroke: rgba(139, 60, 46, .32); }
+.public-page:has(.content-section) .backdrop-trails path:nth-child(3) { stroke: rgba(119, 87, 68, .3); }
