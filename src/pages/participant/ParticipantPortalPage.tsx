@@ -127,8 +127,8 @@ export default function ParticipantPortalPage() {
             {session.user.username ? ` (@${session.user.username})` : ""}
           </h1>
           <p>
-            Manage your athlete profile, track support votes and comments, download your competition QR ticket, and
-            inspect event rules, schedule, and venue details.
+            Get ready for your local challenge. Update your profile, read encouragement from supporters, download
+            your QR ticket and check the rules, schedule and venue before the day.
           </p>
           {participantId && (
             <div className="form-actions" style={{ marginTop: 10 }}>

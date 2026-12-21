@@ -68,7 +68,7 @@ export default function RegisterPage() {
     password: values.password,
     role: values.role,
   }))}>
-    <p className="eyebrow">Sahaksh League</p><h1>Create your account.</h1><p>Join as an athlete or visitor, or <Link to="/join">register through an organization link/code</Link>.</p>
+    <p className="eyebrow">Sahaksh League</p><h1>Create your account.</h1><p>Take part in a local challenge or come cheer with friends. You can also <Link to="/join">join with your gym link or code</Link>.</p>
     <label>
       Name
       <input

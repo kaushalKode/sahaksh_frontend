@@ -4248,7 +4248,7 @@ code {
     object-fit: cover;
     border: 1px solid #353942;
 }
-.auth-visual-frame .auth-visual-logo { position: absolute; inset: 16px 16px auto auto; width: 74px; height: auto; object-fit: contain; filter: drop-shadow(0 5px 12px #000b); }
+.auth-visual-frame .auth-visual-logo { position: absolute; top: 20%; left: 52%; width: clamp(122px, 34%, 190px); height: auto; object-fit: contain; transform: translate(-50%, -50%); filter: drop-shadow(0 6px 16px #000d); }
 
 .mobile-nav-toggle { display: none; border: 1px solid #4a4d55; background: #24262b; color: #fff; border-radius: 8px; padding: 8px; }
 .lego-link-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 16px; }

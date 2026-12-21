@@ -422,6 +422,7 @@ export interface RazorpayVerificationResult {
   verified: boolean;
   payment: Payment;
   tickets?: Ticket[];
+  token?: string;
 }
 
 export interface MockPaymentResult {
@@ -696,8 +697,10 @@ export interface PublicOrganizationJoinResponse {
 
 export interface OrgJoinRegisterResponse {
   user: User;
-  token: string;
-  membership: OrganizationMember;
+  /** Short-lived checkout token. This is not an authenticated account token. */
+  registrationToken: string;
+  token?: string;
+  membership: OrganizationMember | null;
   participant: Participant | null;
   organization: { id: string; name: string; slug: string; inviteCode?: string | null };
   eventOrganization: EventOrganization;

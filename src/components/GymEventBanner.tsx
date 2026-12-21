@@ -60,9 +60,9 @@ export function GymEventBanner({ events, isLoading, isError, open, onOpenChange 
     <section className="gym-invite-banner" aria-labelledby="gym-invite-title">
       <div className="gym-invite-content">
         <div className="gym-invite-brand"><img src={sahakshLogo} alt="" /><span>SAHAKSH <b>LEAGUE</b><small>FOR GYM OWNERS &amp; ADMINS</small></span></div>
-        <h2 id="gym-invite-title">Your gym. Your team. <em>Your moment.</em></h2>
-        <p>Bring your community to the floor and represent your gym at Sahaksh League.</p>
-        <button type="button" className="gym-invite-cta" onClick={() => onOpenChange(true)}>Register your gym for the event <ArrowRight size={18} aria-hidden="true" /></button>
+        <h2 id="gym-invite-title">Your gym friends. <em>A local stage.</em></h2>
+        <p>Give your members a shared day to look forward to: friendly competition, cheers from friends and connections with nearby gyms.</p>
+        <button type="button" className="gym-invite-cta" onClick={() => onOpenChange(true)}>Bring your gym to the event <ArrowRight size={18} aria-hidden="true" /></button>
         <span className="gym-invite-note">Send a request &bull; Our event team will guide you through registration</span>
         {message && <p role="status" className="gym-request-message">{message}</p>}
       </div>
@@ -73,7 +73,7 @@ export function GymEventBanner({ events, isLoading, isError, open, onOpenChange 
         <div className="gym-exercise gym-exercise-pushups"><span>Push-ups</span></div>
       </div>
     </section>
-    <Modal open={open} onClose={() => onOpenChange(false)} title="Register your gym for the event" eyebrow="Gym partnership request" size="lg">
+    <Modal open={open} onClose={() => onOpenChange(false)} title="Bring your gym to the event" eyebrow="Gym partnership request" size="lg">
       <p className="gym-request-intro">Tell us about your gym and the team you expect to bring. We'll prepare an email for you to send to our event team.</p>
       {isLoading ? <p className="gym-request-help">Loading events...</p> : isError ? <p className="gym-request-help">Events could not be loaded. Please try again later or contact info@sahaksh.com.</p> : availableEvents.length ? <form className="form-grid gym-request-form" onSubmit={submit}>
         <label>Event<select name="eventId" required defaultValue={availableEvents.length === 1 ? availableEvents[0].id : ""}><option value="" disabled>Select an event</option>{availableEvents.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

@@ -155,8 +155,8 @@ export default function VisitorPortalPage() {
             {session.user.username ? ` (@${session.user.username})` : ""}
           </h1>
           <p>
-            Download your QR entry passes, explore events and competitions, vote &amp; comment on athletes, and review
-            your visit and vote history.
+            Make a day of local fitness with friends. Download your entry pass, discover participants,
+            cheer them on with votes and comments, and revisit your event activity.
           </p>
         </header>
 

@@ -102,7 +102,7 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
             />
             <figcaption className="about-photo-caption">
               <span>Local Community First</span>
-              <strong>Gyms, coaches &amp; everyday athletes growing on one floor.</strong>
+              <strong>Gym friends, local enthusiasts and neighbours cheering each other on.</strong>
             </figcaption>
           </figure>
         </div>
@@ -197,7 +197,7 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
             </h2>
           </div>
           <StatusBadge tone="info">
-            <Layers size={12} aria-hidden="true" /> 5 Core Pillars
+            <Layers size={12} aria-hidden="true" /> 5 Ways to Connect
           </StatusBadge>
         </div>
 
@@ -218,7 +218,7 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
         </div>
       </section>
 
-      {/* 7. Our Journey — Local to National */}
+      {/* 7. Our Local Community */}
       <section className="content-section" id="journey" aria-labelledby="journey-heading">
         <div className="section-header-row">
           <div>
@@ -342,18 +342,18 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
           <div className="manifesto-actions">
             {includeEventsLink ? (
               <a className="button" href="#events">
-                <Trophy size={15} aria-hidden="true" /> Explore Events
+                <Trophy size={15} aria-hidden="true" /> Find Local Events
               </a>
             ) : (
               <Link className="button" to="/#events">
-                <Trophy size={15} aria-hidden="true" /> Explore Events
+                <Trophy size={15} aria-hidden="true" /> Find Local Events
               </Link>
             )}
             <Link className="button secondary" to="/join">
-              <QrCode size={15} aria-hidden="true" /> Join via Gym Code
+              <QrCode size={15} aria-hidden="true" /> Join with Your Gym Code
             </Link>
             <a className="button secondary" href={`mailto:${sahakshBrand.contactEmail}`}>
-              <Mail size={15} aria-hidden="true" /> {sahakshBrand.contactEmail} <ArrowRight size={14} aria-hidden="true" />
+              <Mail size={15} aria-hidden="true" /> Partner as a Local Business <ArrowRight size={14} aria-hidden="true" />
             </a>
           </div>
 

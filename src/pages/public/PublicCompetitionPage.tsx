@@ -310,6 +310,7 @@ export default function PublicCompetitionPage() {
               <StatusBadge tone="info">{competition.type}</StatusBadge>
             </div>
             <h1>{competition.name}</h1>
+            <p className="event-hero-desc">Friendly local competition. Real effort. Cheer for every participant and celebrate their progress.</p>
             <p className="event-hero-desc">{competition.rules || "Standard competition rules apply."}</p>
             <p className="muted">
               Pre-event voting: {formatDateTime(competition.preVoteOpenAt)} –{" "}
@@ -347,7 +348,7 @@ export default function PublicCompetitionPage() {
             </div>
             <div className="event-hero-cta-btn-group">
             <Link className="button secondary" to={`/events/${event.slug}`}>
-              <ArrowLeft size={14} aria-hidden="true" /> All Event Athletes
+              <ArrowLeft size={14} aria-hidden="true" /> Meet All Participants
             </Link>
 
             <img src={sahakshLogo} className="event-hero-cta-logo" alt="sahaksh logo"/>
@@ -365,7 +366,7 @@ export default function PublicCompetitionPage() {
 
         <section style={{ display: "grid", gap: 16 }}>
           <h2 style={{ margin: 0, font: "800 28px/1 'Barlow Condensed'", textTransform: "uppercase" }}>
-            Participating Athletes ({filteredParticipants.length})
+            Meet the Participants ({filteredParticipants.length})
           </h2>
 
           {categoryOptions.length > 0 && (

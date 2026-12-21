@@ -581,7 +581,10 @@ export const useCreatePaymentCheckout = () =>
 
 export const useCreateRazorpayOrder = () =>
   useMutation({
-    mutationFn: (orderId: string) => eventsApi.createRazorpayOrder(orderId),
+    mutationFn: (input: string | { orderId: string; authToken?: string }) => {
+      const { orderId, authToken } = typeof input === "string" ? { orderId: input, authToken: undefined } : input;
+      return eventsApi.createRazorpayOrder(orderId, authToken);
+    },
   });
 
 export const useVerifyRazorpayPayment = () => {

@@ -371,14 +371,18 @@ export const eventsApi = {
     api
       .post<{ payment: Payment; checkout: CheckoutSession }>("/payments/checkout", { orderId })
       .then((r) => r.data),
-  createRazorpayOrder: (orderId: string) =>
-    api.post<RazorpayOrder>("/payments/razorpay/create-order", { orderId }).then((r) => r.data),
+  createRazorpayOrder: (orderId: string, authToken?: string) =>
+    api.post<RazorpayOrder>("/payments/razorpay/create-order", { orderId }, authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : undefined).then((r) => r.data),
   verifyRazorpayPayment: (payload: {
     orderId: string;
     razorpay_payment_id: string;
     razorpay_order_id: string;
     razorpay_signature: string;
-  }) => api.post<RazorpayVerificationResult>("/payments/razorpay/verify-payment", payload).then((r) => r.data),
+    authToken?: string;
+  }) => {
+    const { authToken, ...verification } = payload;
+    return api.post<RazorpayVerificationResult>("/payments/razorpay/verify-payment", verification, authToken ? { headers: { Authorization: `Bearer ${authToken}` } } : undefined).then((r) => r.data);
+  },
   simulateMockPayment: (payload: {
     orderId?: string;
     providerPaymentId?: string;

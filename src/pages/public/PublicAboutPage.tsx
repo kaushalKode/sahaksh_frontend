@@ -27,16 +27,16 @@ export default function PublicAboutPage() {
             </div>
             <div className="hero-actions">
               <Link className="button" to="/">
-                <Trophy size={16} aria-hidden="true" /> Browse League Events
+                <Trophy size={16} aria-hidden="true" /> Find Local Fitness Events
               </Link>
               <Link className="button secondary" to="/join">
-                <QrCode size={16} aria-hidden="true" /> Register via Gym Code <ArrowRight size={15} aria-hidden="true" />
+                <QrCode size={16} aria-hidden="true" /> Join with Your Gym Code <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
           </div>
 
           <aside className="hero-board" aria-label="Brand positioning">
-            <p className="eyebrow">Platform Positioning</p>
+            <p className="eyebrow">Everyday passion, shared locally</p>
             <div className="event-link-title">
               <strong>{sahakshBrand.taglineSlash}</strong>
               <Link className="event-link-logo" to="/" aria-label="Sahaksh League home">
@@ -51,7 +51,7 @@ export default function PublicAboutPage() {
                 Vision &amp; Mission
               </a>
               <a className="button secondary" href="#journey">
-                Our Roadmap
+                Our Local Focus
               </a>
             </div>
             <div className="legal-inline-links" style={{ marginTop: 14 }}>

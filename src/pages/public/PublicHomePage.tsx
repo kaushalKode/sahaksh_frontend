@@ -31,7 +31,7 @@ function eventStatusTone(status: string): "live" | "success" | "info" | "warning
 const participantSteps = [
   "Get the invite link, QR code, or gym code from your organization admin.",
   "Enter your name, unique username, age, weight, contact, and choose your event & competitions.",
-  "Complete payment (or mock simulation in test mode) to confirm your registration.",
+  "Review the entry fee and complete payment to confirm your place.",
   "Download your Participant QR Ticket and check rules, schedule, and venue in your Participant Portal.",
 ];
 
@@ -46,7 +46,7 @@ const visitorSteps = [
   "Open your gym or organization's invite link / QR code (or register directly).",
   "Enter your name, unique username, age, weight, and select the event ticket quantity.",
   "Complete payment to automatically issue your Visitor QR Entry Ticket.",
-  "Download your QR pass, explore athletes, cheer with support votes, and leave comments.",
+  "Download your QR pass, cheer for friends and neighbours, and leave an encouraging comment.",
 ];
 
 function sponsorDestination(sponsor: Sponsor): string | undefined {
@@ -172,9 +172,9 @@ export default function PublicHomePage() {
             </div>
             <p className="eyebrow">{sahakshBrand.taglineSlash}</p>
             <h1 id="home-hero-heading">
-              More Than a League.
+              Your Everyday Passion.
               <br />
-              <em>A Movement</em> for a Fitter Community.
+              <em>A Local Stage.</em> Your Community.
             </h1>
             <p>{aboutContent.hero.subheading}</p>
             <div className="hero-ambition-line">
@@ -184,37 +184,38 @@ export default function PublicHomePage() {
             </div>
             <div className="hero-actions">
               <a className="button" href="#events">
-                <Flame size={16} aria-hidden="true" /> Explore Live &amp; Upcoming Events
+                <Flame size={16} aria-hidden="true" /> Find Your Local Fitness Event
               </a>
             </div>
           </div>
 
           <div className="hero-showcase-side">
-            <aside className="hero-board event-link-board" aria-label="Featured event links">
+            <aside id="events" className="hero-board event-link-board" aria-label="Local event links">
               <p className="eyebrow">{spotlightEvent ? "Event quick links" : "Explore Sahaksh League"}</p>
               <div className="event-link-title">
-                <strong>{spotlightEvent?.name ?? "Find your next competition"}</strong>
+                <strong>{spotlightEvent?.name ?? "Find your local fitness community"}</strong>
                 <Link className="event-link-logo" to="/" aria-label="Sahaksh League home">
                   <img src={sahakshLogo} alt="Sahaksh League" />
                 </Link>
               </div>
-              <p className="muted">{spotlightEvent ? "Everything for this event, in one place." : "Follow the league, athletes and community."}</p>
+              <p className="muted">{spotlightEvent ? "Compete with friends, cheer for your neighbours, and share the day." : "Meet local enthusiasts, gyms and the people around fitness."}</p>
               <div className="lego-link-grid">
                 {spotlightEvent && <Link className="lego-link live" to={`/events/${spotlightEvent.slug}`}><Flame size={15} /> Live event</Link>}
+                <Link className="lego-link" to="/events/sahaksh-league-2026/event-day"><Trophy size={15} /> Event day display</Link>
                 {spotlightEvent && <Link className="lego-link" to={`/events/${spotlightEvent.slug}#leaderboard`}><Trophy size={15} /> Leaderboards</Link>}
                 {spotlightEvent && <button type="button" className="lego-link" onClick={() => setPhotosOpen(true)}><Images size={15} /> Event gallery</button>}
-                <Link className="lego-link" to="/join"><QrCode size={15} /> Register via gym code</Link>
+                <Link className="lego-link" to="/join"><QrCode size={15} /> Join with your gym code</Link>
                 <a className="lego-link" href="#about"><Users size={15} /> Our story</a>
               </div>
             </aside>
           </div>
         </div>
-        {logoSponsors.length > 0 && <div className="hero-sponsors"><span className="hero-sponsors-label">Our sponsors</span><HeroSponsorStrip sponsors={logoSponsors} /></div>}
+        {logoSponsors.length > 0 && <div className="hero-sponsors"><span className="hero-sponsors-label">Supporting local fitness</span><HeroSponsorStrip sponsors={logoSponsors} /></div>}
       </section>
 
       {gyms.length > 0 && <section className="public-paths" id="gyms" aria-labelledby="gyms-heading">
         <div className="panel-heading" style={{ marginBottom: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="section-heading"><p className="eyebrow">{spotlightEvent?.name ?? "Sahaksh League"}</p><h2 id="gyms-heading">Participating gyms</h2></div>
+          <div className="section-heading"><p className="eyebrow">{spotlightEvent?.name ?? "Sahaksh League"}</p><h2 id="gyms-heading">Meet your local gyms</h2></div>
           <StatusBadge tone="info">{gyms.length} Gym{gyms.length === 1 ? "" : "s"}</StatusBadge>
         </div>
         <div className="public-card-grid gym-home-grid">{gyms.map((gym) => <button type="button" className="panel gym-home-card" key={gym.id} onClick={() => setSelectedGymId(gym.id)}><Avatar src={gym.logoUrl} name={gym.name} size="lg" /><strong>{gym.name}</strong><span className="muted">View gym profile</span></button>)}</div>
@@ -222,11 +223,11 @@ export default function PublicHomePage() {
       <GymDetailsModal open={Boolean(selectedGym)} onClose={() => setSelectedGymId(null)} gym={selectedGym ?? null} organization={selectedGymDetails.data?.organization} ranking={selectedGymStats?.ranking} participants={selectedGymStats?.participants} competitions={selectedGymStats?.competitions} medals={selectedGymStats?.medals} gold={selectedGymStats?.gold} silver={selectedGymStats?.silver} bronze={selectedGymStats?.bronze} categoryRankings={selectedGymStats?.categoryRankings} />
       {false && <>
       {/* Featured Events & Athlete Rosters */}
-      <section className="public-paths" id="events" aria-labelledby="events-heading">
+      <section className="public-paths" id="event-list" aria-labelledby="events-heading">
         <div className="panel-heading" style={{ marginBottom: 20, flexWrap: "wrap", alignItems: "flex-end" }}>
           <div className="section-heading">
             <p className="eyebrow">Featured Events</p>
-            <h2 id="events-heading">Events &amp; Athlete Rosters</h2>
+            <h2 id="events-heading">Local Events &amp; Participants</h2>
           </div>
           {events.data?.length ? (
             <StatusBadge tone="info">{events.data?.length ?? 0} Active Event(s)</StatusBadge>
@@ -320,22 +321,22 @@ export default function PublicHomePage() {
       <section className="public-paths" id="paths" aria-labelledby="paths-heading">
         <div className="section-heading" style={{ marginBottom: 18 }}>
           <p className="eyebrow">How to join</p>
-          <h2 id="paths-heading">Steps to register your Gym, or join as a Participant or Visitor</h2>
+          <h2 id="paths-heading">Bring Your Gym. Take Part. Come to Cheer.</h2>
         </div>
         <div className="split-page registration-path-grid">
           <aside className="hero-board registration-path-gym">
-            <StatusBadge tone="warning">01 · Gym Track</StatusBadge>
-            <strong>Register your Gym</strong>
+            <StatusBadge tone="warning">01 · Bring your gym</StatusBadge>
+            <strong>Bring your gym community</strong>
             <ol>
               {gymSteps.map((step, i) => (
                 <li key={step}><span aria-hidden="true">0{i + 1}</span>{step}</li>
               ))}
             </ol>
-            <button type="button" className="button" onClick={() => setGymRequestOpen(true)}>Register your gym <ArrowRight size={15} aria-hidden="true" /></button>
+            <button type="button" className="button" onClick={() => setGymRequestOpen(true)}>Bring your gym to the event <ArrowRight size={15} aria-hidden="true" /></button>
           </aside>
           <aside className="hero-board">
-            <StatusBadge tone="live">02 · Athlete Track</StatusBadge>
-            <strong>Register as a Participant</strong>
+            <StatusBadge tone="live">02 · Take part</StatusBadge>
+            <strong>Take on a friendly challenge</strong>
             <ol>
               {participantSteps.map((step, i) => (
                 <li key={step}>
@@ -346,8 +347,8 @@ export default function PublicHomePage() {
             </ol>
           </aside>
           <aside className="hero-board">
-            <StatusBadge tone="info">03 · Spectator Track</StatusBadge>
-            <strong>Register as a Visitor</strong>
+            <StatusBadge tone="info">03 · Cheer them on</StatusBadge>
+            <strong>Come cheer with friends</strong>
             <ol>
               {visitorSteps.map((step, i) => (
                 <li key={step}>

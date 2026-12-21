@@ -47,7 +47,7 @@ export function SessionShell({ children }: PropsWithChildren) {
       </main>
       <footer className="public-footer">
         <div className="footer-brand">
-          <span>Sahaksh League · Compete · Improve · Elevate</span>
+          <span>Sahaksh League · Show Up · Cheer On · Grow Together</span>
           <span className="footer-presenter">Presented by LAKHAN MACHINE TOOLS</span>
           <span className="footer-copyright">
             © {new Date().getFullYear()} Sahaksh League · Lakhan Machine Tools. All rights reserved.

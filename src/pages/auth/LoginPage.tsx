@@ -42,7 +42,7 @@ export default function LoginPage() {
         )}
       >
         <p className="eyebrow">Sign in</p>
-        <h1>Welcome back.</h1>
+        <h1>Welcome back to your fitness community.</h1>
         <p>Sign in with your email, phone number, or unique username.</p>
         <label>
           Email, phone, or username

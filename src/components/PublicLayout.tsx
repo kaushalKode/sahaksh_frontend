@@ -36,7 +36,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
             About Us
           </NavLink>
           <Link className="button" to="/join">
-            Join via Gym Code
+            Join with Your Gym Code
           </Link>
           {session ? (
             <Link className="button secondary" to="/home">
@@ -54,7 +54,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
       </main>
       <footer className="public-footer">
         <div className="footer-brand">
-          <span>Sahaksh League · Compete · Improve · Elevate</span>
+          <span>Sahaksh League · Show Up · Cheer On · Grow Together</span>
           <span className="footer-presenter">Presented by LAKHAN MACHINE TOOLS</span>
           <span className="footer-copyright">
             © {new Date().getFullYear()} Sahaksh League · Lakhan Machine Tools. All rights reserved.
@@ -68,7 +68,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
           <Link to="/about">About Us</Link>
           <Link to="/terms">Terms &amp; Conditions</Link>
           <Link to="/privacy">Privacy Policy</Link>
-          <Link to="/join">Join via Gym Code</Link>
+          <Link to="/join">Join with Your Gym Code</Link>
           <Link to="/login">Sign in</Link>
         </div>
       </footer>

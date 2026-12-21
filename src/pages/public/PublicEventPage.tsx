@@ -714,6 +714,7 @@ export default function PublicEventPage() {
             </div>
 
             <h1>{event.name}</h1>
+            <p className="event-hero-desc">A local stage for everyday fitness passion. Come with friends, enjoy a positive challenge and cheer for your neighbours.</p>
 
             {event.description && <p className="event-hero-desc">{event.description}</p>}
 
@@ -735,7 +736,7 @@ export default function PublicEventPage() {
 
           <div className="event-hero-cta">
             <div className="event-hero-cta-choose-comp">
-              <span className="event-hero-cta-label">{liveCompetition ? "Audience scoring is open" : "Compete or watch live"}</span>
+              <span className="event-hero-cta-label">{liveCompetition ? "Audience scoring is open" : "Take part or come to cheer"}</span>
               {liveCompetition ? (
                 <>
                   {liveCompetitions.length > 1 && (
@@ -759,12 +760,12 @@ export default function PublicEventPage() {
                     className="button-join-cta"
                     onClick={() => navigate(`/events/${event.slug}/competitions/${idOf(selectedLiveCompetition)}`)}
                   >
-                    <Star size={16} aria-hidden="true" /> Competition is live · Go vote
+                    <Star size={16} aria-hidden="true" /> Cheer them on · Vote live
                   </Button>
                 </>
               ) : (
                 <Button type="button" className="button-join-cta" onClick={() => setJoinModalOpen(true)}>
-                  <Ticket size={16} aria-hidden="true" /> Join Event
+                  <Ticket size={16} aria-hidden="true" /> Join the local event
                 </Button>
               )}
               <span className="muted" style={{ fontSize: 11.5, textAlign: "right" }}>
@@ -785,7 +786,7 @@ export default function PublicEventPage() {
                   else await navigator.clipboard?.writeText(url);
                 }}
               >
-                <Share2 size={14} aria-hidden="true" /> Share event
+                <Share2 size={14} aria-hidden="true" /> Invite your friends
               </Button>
               <Button type="button" className="secondary" onClick={() => setPhotosOpen(true)}>
                 <Images size={14} aria-hidden="true" /> Event Photos
@@ -864,9 +865,9 @@ export default function PublicEventPage() {
         <section className="event-participants-column" aria-labelledby="athletes-section-heading" style={{ display: "grid", gap: 16 }}>
           <div className="panel-heading" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
             <div>
-              <p className="eyebrow">Event Roster &amp; Fan Support</p>
+              <p className="eyebrow">Local participants &amp; community cheers</p>
               <h2 id="athletes-section-heading" style={{ margin: "4px 0 0", font: "800 32px/1 'Barlow Condensed'", textTransform: "uppercase" }}>
-                Participating Athletes ({filteredCards.length})
+                Meet the Participants ({filteredCards.length})
               </h2>
             </div>
             {!session && (

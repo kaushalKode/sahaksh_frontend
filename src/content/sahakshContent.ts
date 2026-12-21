@@ -37,303 +37,266 @@ export interface CommitmentItem {
 }
 
 export const sahakshBrand = {
-  name: "Sahaksh League",
-  presentedBy: "LAKHAN MACHINE TOOLS",
-  presentedByLabel: "Presented by LAKHAN MACHINE TOOLS",
-  tagline: "COMPETE · IMPROVE · ELEVATE",
-  taglineSlash: "COMPETE / IMPROVE / ELEVATE",
-  positioning: "A community-driven fitness and sports development platform.",
-  ambitionLine: "Local → District/City → State → National",
-  contactEmail: "info@sahaksh.com",
+  "name": "Sahaksh League",
+  "presentedBy": "LAKHAN MACHINE TOOLS",
+  "presentedByLabel": "Presented by LAKHAN MACHINE TOOLS",
+  "tagline": "SHOW UP · CHEER ON · GROW TOGETHER",
+  "taglineSlash": "SHOW UP / CHEER ON / GROW TOGETHER",
+  "positioning": "Friendly local fitness competitions for everyday passion.",
+  "ambitionLine": "Local people. Local gyms. Shared progress.",
+  "contactEmail": "info@sahaksh.com"
 } as const;
 
 export const aboutContent = {
-  hero: {
-    eyebrow: "About Sahaksh League",
-    heading: "More Than a League. A Movement for a Fitter Community.",
-    subheading:
-      "A community-driven fitness and sports development platform bringing gyms, athletes, coaches, fitness professionals, businesses and local communities together.",
+  "hero": {
+    "eyebrow": "Your local fitness community",
+    "heading": "Your Everyday Passion. A Local Stage.",
+    "subheading": "Make room for the fitness you love. Join a friendly local competition, bring your gym friends, and celebrate your effort in a positive, low-pressure atmosphere. No professional ambitions needed."
   },
-  about: {
-    eyebrow: "01 · Who We Are",
-    heading: "About Sahaksh League",
-    paragraphs: [
-      "Sahaksh League is a community-driven fitness and sports platform built to bring gyms, athletes, coaches, fitness professionals, businesses and local communities together.",
-      "We believe fitness should not feel like a closed world reserved for experienced athletes or established fitness communities. Everyone should have an opportunity to discover fitness, participate in sports, develop their abilities and become part of a supportive ecosystem.",
-      "Starting at the local level, Sahaksh League aims to create a common platform where people can compete, connect, learn and grow together.",
-      "Our ambition goes beyond organising competitions. We want to build a sustainable fitness ecosystem that creates opportunities for individuals, strengthens local gyms and encourages more people to adopt healthier lifestyles.",
-    ],
+  "about": {
+    "eyebrow": "01 · Who We Are",
+    "heading": "A Stage Close to Home",
+    "paragraphs": [
+      "You train around work, studies, family and everything else life brings. That passion deserves a place to be seen, shared and celebrated.",
+      "Sahaksh League brings everyday fitness enthusiasts together for friendly local competition. Whether time, opportunity or other priorities have kept you away from professional events, you can enjoy a local challenge without making fitness your career.",
+      "Come with your gym friends, try a challenge that suits you, cheer for someone new and enjoy the day. We value effort, personal progress and good sportsmanship alongside the results.",
+      "We also want the whole neighbourhood fitness community to grow: gyms, trainers, nutrition businesses, fitness clothing brands, therapists and recovery professionals. Local events can help people discover and connect with the businesses and professionals around them."
+    ]
   },
-  vision: {
-    eyebrow: "Long-Term Direction",
-    title: "Our Vision",
-    content:
-      "To build an inclusive, connected and nationally recognised fitness league ecosystem that inspires people to live healthier lives, creates pathways into sport and fitness careers, and brings communities together through participation, competition and shared progress.",
+  "vision": {
+    "eyebrow": "The community we want to build",
+    "title": "Fitness That Brings Neighbours Together",
+    "content": "A local fitness culture where everyday enthusiasts feel welcome to participate, friends encourage one another, and nearby gyms, businesses and professionals grow through lasting relationships."
   },
-  mission: {
-    eyebrow: "What Drives Us Daily",
-    title: "Our Mission",
-    content:
-      "To unite local gyms, athletes, coaches, fitness professionals, partners and communities on one trusted platform; make fitness and competitive sport more accessible; create meaningful opportunities to learn, participate and grow; and develop a sustainable league model that can expand from local communities to state and national levels.",
+  "mission": {
+    "eyebrow": "How we bring people together",
+    "title": "Make Room for Everyday Passion",
+    "content": "Create enjoyable local competitions with clear rules, fair judging and a supportive atmosphere. Bring gym communities together and help people connect with local fitness, nutrition, clothing, therapy and recovery businesses."
   },
-  corePurpose: {
-    eyebrow: "03 · Our Core Purpose",
-    heading: "Why We Exist",
-    content:
-      "Make fitness easier to discover, easier to access and more rewarding to pursue — whether someone wants to build a healthy habit, represent their gym, compete as an athlete or explore a future career in the fitness and sports industry.",
+  "corePurpose": {
+    "eyebrow": "03 · Our Core Purpose",
+    "heading": "Your Passion Deserves a Day Out",
+    "content": "Give people who love fitness a local activity to look forward to: a chance to try, improve, meet neighbours and have fun with friends, even when professional competition does not fit their lives."
   },
-  values: {
-    eyebrow: "04 · What We Stand For",
-    heading: "Our Six Core Values",
-    items: [
+  "values": {
+    "eyebrow": "04 · What We Stand For",
+    "heading": "The Spirit of Our Local Competition",
+    "items": [
       {
-        id: "access",
-        number: "01",
-        title: "Access for Everyone",
-        description:
-          "Create welcoming entry points for beginners, enthusiasts and competitive athletes. A person's starting point should never be a reason to feel excluded.",
+        "id": "access",
+        "number": "01",
+        "title": "A Welcoming First Step",
+        "description": "Make it easier for everyday enthusiasts and first-time competitors to take part. Clear event rules and eligibility help each person choose a suitable challenge."
       },
       {
-        id: "community",
-        number: "02",
-        title: "Community Over Isolation",
-        description:
-          "Bring gyms, trainers, athletes, families, local businesses and supporters together so that the ecosystem grows through collaboration rather than working in silos.",
+        "id": "community",
+        "number": "02",
+        "title": "Friends on Every Side",
+        "description": "Bring your gym friends, meet people from nearby gyms and cheer for one another. A shared love of fitness is a good reason to connect."
       },
       {
-        id: "progress",
-        number: "03",
-        title: "Progress Over Perfection",
-        description:
-          "Celebrate consistency, learning, personal improvement and participation — not only podium finishes or elite performance.",
+        "id": "progress",
+        "number": "03",
+        "title": "Celebrate Every Effort",
+        "description": "Enjoy the challenge, notice your progress and celebrate showing up. A personal best and an encouraging word both deserve recognition."
       },
       {
-        id: "fair-play",
-        number: "04",
-        title: "Fair Play & Safety",
-        description:
-          "Promote transparent rules, responsible coaching, fair judging, safe participation and respect for every athlete.",
+        "id": "fair-play",
+        "number": "04",
+        "title": "Fair Play & Care",
+        "description": "Keep competition positive through clear rules, fair judging, responsible participation and respect for everyone on the floor."
       },
       {
-        id: "opportunity",
-        number: "05",
-        title: "Opportunity & Development",
-        description:
-          "Help people discover pathways into coaching, training, sports operations, event management, fitness entrepreneurship and other related fields.",
+        "id": "opportunity",
+        "number": "05",
+        "title": "More Local Connections",
+        "description": "Help people discover nearby gyms, trainers, nutrition businesses, fitness clothing brands, therapists and recovery professionals."
       },
       {
-        id: "local-roots",
-        number: "06",
-        title: "Local Roots, Big Ambition",
-        description:
-          "Build trust and credibility at the community level first, then expand through strong partnerships, repeatable standards and measurable impact.",
-      },
-    ] satisfies ValueItem[],
+        "id": "local-roots",
+        "number": "06",
+        "title": "Local Community First",
+        "description": "Build relationships close to home. Let the people, gyms and businesses in our neighbourhood shape how the league grows."
+      }
+    ] satisfies ValueItem[]
   },
-  pillars: {
-    eyebrow: "05 · Five Pillars of the Sahaksh Platform",
-    heading: "Built Around Five Core Pillars",
-    items: [
+  "pillars": {
+    "eyebrow": "05 · Ways to be part of the community",
+    "heading": "Compete, Connect and Enjoy Fitness Together",
+    "items": [
       {
-        id: "compete",
-        title: "COMPETE",
-        description:
-          "Organised, fair and safe competitions that give athletes a goal, a stage and recognition for their effort.",
+        "id": "compete",
+        "title": "COMPETE",
+        "description": "Try a local fitness challenge with clear rules and friendly encouragement. Bring your everyday training to the stage and enjoy the experience."
       },
       {
-        id: "connect",
-        title: "CONNECT",
-        description:
-          "A common platform for gyms, coaches, athletes, fitness businesses, sponsors and local communities to meet and collaborate.",
+        "id": "connect",
+        "title": "CONNECT",
+        "description": "Meet enthusiasts from nearby gyms, share the day with friends and build relationships across your local fitness community."
       },
       {
-        id: "discover",
-        title: "DISCOVER",
-        description:
-          "Beginner-friendly exposure to fitness and sport, helping people who are curious but unsure how or where to start.",
+        "id": "discover",
+        "title": "DISCOVER",
+        "description": "Get to know the local gyms, nutrition businesses, clothing brands, therapists and recovery professionals who support an active lifestyle."
       },
       {
-        id: "develop",
-        title: "DEVELOP",
-        description:
-          "Learning, mentoring, workshops, volunteering and exposure to possible careers across coaching, sports science, nutrition, fitness operations and event delivery.",
+        "id": "develop",
+        "title": "IMPROVE",
+        "description": "Set a personal goal, learn from the experience and return to your routine with fresh motivation. Progress can fit around the rest of your life."
       },
       {
-        id: "grow",
-        title: "GROW",
-        description:
-          "A sustainable league network that creates repeat participation, stronger gym communities, local partnerships and opportunities for expansion.",
-      },
-    ] satisfies PillarItem[],
+        "id": "grow",
+        "title": "GROW TOGETHER",
+        "description": "Help local participation and local businesses thrive through repeat events, community support and lasting connections."
+      }
+    ] satisfies PillarItem[]
   },
-  journey: {
-    eyebrow: "06 · Our Journey — Local to National",
-    heading: "Where We Start. Where We're Headed.",
-    subheading:
-      "Every big movement begins on a local gym floor. Here is what our journey brings to athletes, gyms, and supporters at every step — from neighborhood roots to a national stage.",
-    disclaimer:
-      "Starting local in Mohan Garden & West Delhi today — Stages 02 to 04 share our long-term vision for how far this community can grow together.",
-    stages: [
+  "journey": {
+    "eyebrow": "06 · Building our local community",
+    "heading": "Start Nearby. Keep Coming Together.",
+    "subheading": "Our focus is a local fitness community people want to return to: enjoyable events, familiar faces and connections that last beyond competition day.",
+    "disclaimer": "Starting in Mohan Garden and West Delhi. These are our community-building priorities; future events and partnerships will be announced as they are confirmed.",
+    "stages": [
       {
-        stage: "STAGE 01",
-        stepNumber: "01",
-        badgeLabel: "Starting Here",
-        title: "LOCAL — Neighborhood Roots",
-        subtitle: "Mohan Garden & West Delhi",
-        story:
-          "Kicking off right in Mohan Garden and West Delhi — bringing neighborhood gyms, trainers, families, and everyday athletes together on one welcoming stage.",
-        details: [
-          "Beginner-friendly and competitive fitness events hosted close to home.",
-          "Local gyms and coaches united on one platform with transparent rules.",
-          "Fan voting, live cheering, and community support for every participant.",
+        "stage": "STAGE 01",
+        "stepNumber": "01",
+        "badgeLabel": "Starting here",
+        "title": "A Stage Close to Home",
+        "subtitle": "Mohan Garden & West Delhi",
+        "story": "Bring everyday fitness enthusiasts and nearby gyms together for a friendly local event.",
+        "details": [
+          "A chance to compete around work, studies and family life.",
+          "Clear rules and eligibility for choosing your challenge.",
+          "Friends and neighbours cheering for every effort."
         ],
-        highlight:
-          "Safe, fair, high-energy local events where everyone can step up and belong.",
-        current: true,
+        "highlight": "Bring your passion. Enjoy your moment.",
+        "current": true
       },
       {
-        stage: "STAGE 02",
-        stepNumber: "02",
-        badgeLabel: "Next Horizon",
-        title: "CITY-WIDE — Greater Connectivity",
-        subtitle: "Across West Delhi & Delhi",
-        story:
-          "Growing across West Delhi and into neighborhoods throughout the capital so more gyms and athletes can compete side by side.",
-        details: [
-          "Inter-gym events connecting communities across multiple city zones.",
-          "Shared competition standards so every athlete competes on equal footing.",
-          "More workshops, coaching exposure, and opportunities for fitness newcomers.",
+        "stage": "STAGE 02",
+        "stepNumber": "02",
+        "badgeLabel": "Our aim",
+        "title": "Friendships Across Gyms",
+        "subtitle": "Meet your fitness neighbours",
+        "story": "Help people connect beyond their own gym, with friendly competition as a reason to meet.",
+        "details": [
+          "Encouragement across gym communities.",
+          "Shared experiences for participants and supporters.",
+          "A positive atmosphere that makes trying feel worthwhile."
         ],
-        highlight:
-          "Stronger inter-gym spirit, shared standards, and an even bigger community.",
+        "highlight": "Compete together. Cheer for each other."
       },
       {
-        stage: "STAGE 03",
-        stepNumber: "03",
-        badgeLabel: "On The Way",
-        title: "STATE — Regional Championships",
-        subtitle: "State-Wide League Structure",
-        story:
-          "Creating regional events and qualifying pathways where standout local athletes can represent their gyms and neighborhoods at the state level.",
-        details: [
-          "Qualifying rounds that reward dedication and consistent progress.",
-          "Credible state-wide leaderboards and athlete recognition.",
-          "Deeper pathways for aspiring trainers, judges, and sports event organizers.",
+        "stage": "STAGE 03",
+        "stepNumber": "03",
+        "badgeLabel": "Our aim",
+        "title": "A Stronger Local Ecosystem",
+        "subtitle": "Support the people around fitness",
+        "story": "Use the event to introduce people to local businesses and professionals who are part of an active community.",
+        "details": [
+          "Visibility for local gyms, trainers and nutrition businesses.",
+          "Connections with fitness clothing brands and shops.",
+          "Opportunities to meet therapy and recovery professionals."
         ],
-        highlight:
-          "Transparent rankings, fair judging, and real growth for athletes and coaches.",
+        "highlight": "Discover local. Build local relationships."
       },
       {
-        stage: "STAGE 04",
-        stepNumber: "04",
-        badgeLabel: "The Big Dream",
-        title: "NATIONAL — One Unified Stage",
-        subtitle: "All-India Fitness Movement",
-        story:
-          "Connecting state leagues into one nationwide movement — giving anyone from a neighborhood gym a clear route to a national platform.",
-        details: [
-          "State communities linked into an accessible national competition network.",
-          "A showcase where grassroots athletes share the spotlight on a bigger floor.",
-          "Nationwide partnerships supporting local gyms, coaches, and youth fitness.",
+        "stage": "STAGE 04",
+        "stepNumber": "04",
+        "badgeLabel": "Our aim",
+        "title": "More Reasons to Return",
+        "subtitle": "Keep the local spirit growing",
+        "story": "Build towards more local occasions that people look forward to, with friendships and personal progress at the centre.",
+        "details": [
+          "Listen to participants, supporters and local partners.",
+          "Celebrate returning participants and first-time efforts.",
+          "Grow at a pace that keeps events welcoming and well organised."
         ],
-        highlight:
-          "Accessible entry, unforgettable competition, and lifelong growth in fitness and sport.",
-      },
-    ] satisfies JourneyStage[],
+        "highlight": "A day of competition. A community beyond it."
+      }
+    ] satisfies JourneyStage[]
   },
-  stakeholders: {
-    eyebrow: "07 · Who We Bring Together",
-    heading: "An Ecosystem Built For Everyone",
-    items: [
+  "stakeholders": {
+    "eyebrow": "07 · Who We Bring Together",
+    "heading": "The People Behind a Fitter Neighbourhood",
+    "items": [
       {
-        id: "athletes",
-        title: "Athletes & Participants",
-        description:
-          "A stage to test themselves, earn recognition, build confidence, set goals and connect with a wider sporting community.",
+        "id": "athletes",
+        "title": "Everyday Fitness Enthusiasts",
+        "description": "A local stage for the passion you fit around everyday life. Try a challenge, enjoy friendly competition and celebrate the work you put in."
       },
       {
-        id: "beginners",
-        title: "Beginners & Fitness Curious",
-        description:
-          "A welcoming first step into healthier habits, fitness education, local gym communities and recreational activity.",
+        "id": "beginners",
+        "title": "First-Time Participants",
+        "description": "A supportive place to explore local competition. Read the rules, choose an appropriate challenge and take your first step with encouragement."
       },
       {
-        id: "gyms",
-        title: "Gyms & Trainers",
-        description:
-          "Visibility, new relationships, member engagement, healthy competition between communities and a platform to showcase coaching and athlete development.",
+        "id": "gyms",
+        "title": "Local Gyms & Trainers",
+        "description": "Bring your members together, meet neighbouring gym communities and give people a shared goal to enjoy beyond their usual routine."
       },
       {
-        id: "coaches",
-        title: "Coaches & Fitness Professionals",
-        description:
-          "Opportunities to share knowledge, demonstrate expertise, mentor newcomers and connect with potential clients or employers.",
+        "id": "coaches",
+        "title": "Therapy & Recovery Professionals",
+        "description": "Connect with your local fitness community and introduce your practice to people interested in supporting their active lives."
       },
       {
-        id: "aspiring",
-        title: "Aspiring Sports & Fitness Professionals",
-        description:
-          "Exposure to possible pathways in personal training, strength and conditioning, nutrition, sports operations, event management and related fields.",
-        note: "The league can help connect people to learning and mentorship; it does not promise jobs or qualifications.",
+        "id": "aspiring",
+        "title": "Nutrition & Fitness Clothing Businesses",
+        "description": "Meet local fitness enthusiasts, introduce your products or services and build relationships within the neighbourhood.",
+        "note": "Interested in taking part as a local business? Contact us to discuss partnership opportunities."
       },
       {
-        id: "sponsors",
-        title: "Sponsors & Local Businesses",
-        description:
-          "Meaningful engagement with an active community, opportunities to support local sport and health, and relevant brand visibility.",
+        "id": "sponsors",
+        "title": "Local Partners & Supporters",
+        "description": "Help make community fitness events possible and introduce your business to people who share your local roots."
       },
       {
-        id: "families",
-        title: "Families & Supporters",
-        description:
-          "A positive environment to encourage participation, celebrate effort and become part of a healthier local culture.",
-      },
-    ] satisfies StakeholderGroup[],
+        "id": "families",
+        "title": "Friends, Families & Neighbours",
+        "description": "Come along, cheer for familiar faces and new ones, and turn competition day into a shared local outing."
+      }
+    ] satisfies StakeholderGroup[]
   },
-  commitments: {
-    eyebrow: "08 · Our Commitments",
-    heading: "Standards We Hold Ourselves To",
-    items: [
+  "commitments": {
+    "eyebrow": "08 · Our Commitments",
+    "heading": "Keep It Friendly. Keep It Fair.",
+    "items": [
       {
-        id: "trust",
-        title: "Earn Trust Before Scale",
-        description:
-          "Grow only as fast as we can maintain safety, fairness, quality and transparency.",
+        "id": "trust",
+        "title": "Care for Our Community",
+        "description": "Prioritise clear information, responsible event organisation and respectful treatment of everyone who takes part."
       },
       {
-        id: "meaningful",
-        title: "Make Participation Meaningful",
-        description:
-          "Recognise effort, improvement, sportsmanship and contribution alongside winning.",
+        "id": "meaningful",
+        "title": "Recognise the Effort",
+        "description": "Celebrate participation, improvement, encouragement and good sportsmanship alongside competition results."
       },
       {
-        id: "door-open",
-        title: "Keep the Door Open",
-        description:
-          "Create beginner-friendly ways to learn about fitness and take part without lowering competition standards.",
+        "id": "door-open",
+        "title": "Make Joining Clear",
+        "description": "Explain eligibility, fees, rules and registration so first-time participants can decide whether an event is right for them."
       },
       {
-        id: "partners",
-        title: "Build With Partners",
-        description:
-          "Work with gyms, qualified professionals, educational organisations, businesses and community groups.",
+        "id": "partners",
+        "title": "Build With Local People",
+        "description": "Listen to gyms, enthusiasts and nearby fitness businesses. Shape partnerships around real local connections."
       },
       {
-        id: "measure",
-        title: "Measure Our Impact",
-        description:
-          "Track participating gyms, athletes, first-time participants, repeat engagement, partnerships and development activities.",
-      },
-    ] satisfies CommitmentItem[],
+        "id": "measure",
+        "title": "Listen and Improve",
+        "description": "Use feedback from participants, supporters and partners to make future local events more welcoming and enjoyable."
+      }
+    ] satisfies CommitmentItem[]
   },
-  manifesto: {
-    eyebrow: "09 · Our Manifesto",
-    heading: "Fitness Is Stronger When It Is Shared.",
-    paragraphs: [
-      "We believe fitness is stronger when it is shared.",
-      "We believe every community has people with potential — athletes waiting for a stage, beginners waiting for a starting point, coaches ready to guide, and local gyms ready to grow together.",
-      "Sahaksh League brings these people together on one common platform. We create opportunities to compete, learn, connect and improve. We celebrate effort as much as achievement, and we believe that a healthier community is built one person, one gym and one opportunity at a time.",
-      "We start local, with the ambition to grow across the state and the nation. Our goal is not only to organise competitions, but to help build a culture where fitness and sport are accessible, respected and full of possibility for everyone.",
-    ],
-  },
+  "manifesto": {
+    "eyebrow": "09 · Our Manifesto",
+    "heading": "Bring Your Passion. Bring Your Friends.",
+    "paragraphs": [
+      "There is a place here for the fitness you fit around everyday life.",
+      "The early gym session before work. The training after class. The friends who keep you going. Sahaksh League gives that everyday dedication a local stage.",
+      "Come to compete, come to cheer, or connect as a local fitness business. Enjoy a positive challenge, celebrate progress and get to know the people who make your neighbourhood active.",
+      "Together, we can create more local opportunities for enthusiasts, gyms, nutrition businesses, clothing brands, therapists and recovery professionals. It starts with showing up for one another."
+    ]
+  }
 } as const;

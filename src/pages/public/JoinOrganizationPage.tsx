@@ -33,8 +33,7 @@ export default function JoinOrganizationPage() {
   const [searchParams] = useSearchParams();
   const preselectedEventId = searchParams.get("eventId") ?? "";
   const navigate = useNavigate();
-  const { startSession, clearSession } = useAuth();
-  const previousToken = useMemo(() => localStorage.getItem("event-platform-token"), []);
+  const { startSession } = useAuth();
 
   const [lookupInput, setLookupInput] = useState(codeOrSlug ?? "");
   const activeCode = codeOrSlug ?? "";
@@ -58,6 +57,7 @@ export default function JoinOrganizationPage() {
   const [ticketQuantity, setTicketQuantity] = useState(1);
 
   const [registrationResult, setRegistrationResult] = useState<OrgJoinRegisterResponse | null>(null);
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [razorpayOrder, setRazorpayOrder] = useState<RazorpayOrder | null>(null);
   const [paymentResult, setPaymentResult] = useState<RazorpayVerificationResult | null>(null);
   const [paymentMessage, setPaymentMessage] = useState<string | null>(null);
@@ -83,9 +83,9 @@ export default function JoinOrganizationPage() {
     mutationFn: (payload: Parameters<typeof eventsApi.publicOrganizationRegister>[1]) =>
       eventsApi.publicOrganizationRegister(activeCode, payload),
     onSuccess: async (res) => {
-      startSession(res.token);
       setRegistrationResult(res);
-      const checkoutOrder = await createCheckout.mutateAsync(idOf(res.order));
+      setRegistrationToken(res.registrationToken);
+      const checkoutOrder = await createCheckout.mutateAsync({ orderId: idOf(res.order), authToken: res.registrationToken });
       setRazorpayOrder(checkoutOrder);
     },
   });
@@ -167,10 +167,6 @@ export default function JoinOrganizationPage() {
     }
 
     setPaymentMessage(null);
-    const discardUnpaidSession = () => {
-      if (previousToken) startSession(previousToken);
-      else clearSession();
-    };
     const checkout = new Razorpay({
       key,
       amount: razorpayOrder.amount,
@@ -188,9 +184,12 @@ export default function JoinOrganizationPage() {
         try {
           const result = await verifyPayment.mutateAsync({
             orderId: idOf(registrationResult.order),
+            authToken: registrationToken ?? undefined,
             ...response,
           });
           if (!result.verified) throw new Error("Payment verification failed.");
+          if (!result.token) throw new Error("Payment was verified, but an account token was not returned.");
+          startSession(result.token);
           setPaymentResult(result);
           setPaymentMessage(null);
         } catch (error) {
@@ -199,8 +198,8 @@ export default function JoinOrganizationPage() {
       },
       modal: {
         ondismiss: () => {
-          discardUnpaidSession();
           setRegistrationResult(null);
+          setRegistrationToken(null);
           setRazorpayOrder(null);
           setPaymentResult(null);
           setPaymentMessage("Payment cancelled. No ticket was issued. You can restart registration when ready.");
@@ -208,8 +207,8 @@ export default function JoinOrganizationPage() {
       },
     });
     checkout.on("payment.failed", (event) => {
-      discardUnpaidSession();
       setRegistrationResult(null);
+      setRegistrationToken(null);
       setRazorpayOrder(null);
       setPaymentResult(null);
       setPaymentMessage(event.error?.description || "Payment failed. Please try again.");
@@ -219,7 +218,8 @@ export default function JoinOrganizationPage() {
 
   const handleRetryCheckout = () => {
     if (!registrationResult) return;
-    createCheckout.mutate(idOf(registrationResult.order), {
+    if (!registrationToken) return;
+    createCheckout.mutate({ orderId: idOf(registrationResult.order), authToken: registrationToken }, {
       onSuccess: (res) => {
         setPaymentResult(null);
         setPaymentMessage(null);
@@ -232,15 +232,15 @@ export default function JoinOrganizationPage() {
     <PublicLayout>
       <div className="page">
         <header className="workspace-header">
-          <p className="eyebrow">Organization registration link</p>
+          <p className="eyebrow">Join your local fitness community</p>
           <h1>
             {orgQuery.data
               ? `Join via ${orgQuery.data.organization.name}`
-              : "Self-register with an organization code"}
+              : "Join with your gym code"}
           </h1>
           <p>
-            Enter your personal profile (`name`, unique `username`, `age`, `weight`), complete payment, and download
-            your QR ticket linked to your gym.
+            Take part in a friendly local challenge or come along to cheer. Fill in your profile, review the event
+            details and entry fee, then complete payment to get your gym-linked QR ticket.
           </p>
         </header>
 
@@ -532,7 +532,7 @@ export default function JoinOrganizationPage() {
                 }
               >
                 <CreditCard size={15} aria-hidden="true" />{" "}
-                {registerMutation.isPending ? "Creating account & order…" : "Continue to payment"}
+                {registerMutation.isPending ? "Preparing your payment…" : "Continue to payment"}
               </Button>
             </form>
           </Panel>

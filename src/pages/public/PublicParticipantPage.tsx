@@ -56,7 +56,7 @@ export default function PublicParticipantPage() {
               <img src={participant.avatarUrl} alt={participant.displayName} className="profile-avatar" />
             )}
             <div>
-              <p className="eyebrow">Athlete profile</p>
+              <p className="eyebrow">Meet your local fitness community</p>
               <h1>
                 {participant.displayName}
                 {participant.username ? ` (@${participant.username})` : ""}
@@ -84,7 +84,7 @@ export default function PublicParticipantPage() {
         </section>
 
         <div className="portal-grid">
-          <Panel title="Events & competition results" eyebrow="League history">
+          <Panel title="Local challenges & competition results" eyebrow="Every effort has a story">
             {categoryOptions.length > 0 && (
               <div className="roster-toolbar" style={{ marginBottom: 12 }}>
                 <div className="filter-pills" role="tablist" aria-label="Filter competitions by category">

@@ -33,11 +33,11 @@ export function AuthShell({ children }: PropsWithChildren) {
             <span>Presented by</span>
             <strong>LAKHAN MACHINE TOOLS</strong>
           </div>
-          <p className="eyebrow">Compete · Improve · Elevate</p>
-          <h2>Step onto the floor. Represent your gym.</h2>
+          <p className="eyebrow">Show Up · Cheer On · Grow Together</p>
+          <h2>Your passion. Your friends. Your local stage.</h2>
           <ul>
-            <li>Compete on a fair, high-energy local stage built for everyday athletes and rising talent.</li>
-            <li>Represent your gym, earn live fan support, and track every verified score and ranking.</li>
+            <li>Make time for a friendly local fitness challenge, with room for everyday enthusiasts and first-time competitors.</li>
+            <li>Bring your gym friends, cheer for your neighbours and celebrate the effort behind every score.</li>
             <li>Join through your gym&apos;s invite link or code to unlock your official QR entry pass.</li>
           </ul>
           <p className="muted" style={{ marginTop: 14 }}>
