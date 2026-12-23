@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useMemo } from "react";
-import heroAthletesImg from "../../assets/anime-competition-gymwear.jpg";
+import heroAthletesImg from "../../assets/anime-competition-gymwear-edited.png";
 import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { PublicLayout } from "../../components/PublicLayout";
 import { SahakshBrandSections } from "../../components/SahakshBrandSections";
