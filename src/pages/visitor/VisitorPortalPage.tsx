@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarDays, Heart, MessageSquare, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { QrTicketPass } from "../../components/QrCodeCard";
+import { ReferralPanel } from "../../components/ReferralPanel";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthProvider";
 import {
@@ -159,6 +160,8 @@ export default function VisitorPortalPage() {
             cheer them on with votes and comments, and revisit your event activity.
           </p>
         </header>
+
+        <ReferralPanel userId={session.user.id} referralCode={session.user.referralCode} />
 
         <div className="portal-grid">
           <Panel title="Votes & competition desk" eyebrow="Support athletes & live audience scoring">

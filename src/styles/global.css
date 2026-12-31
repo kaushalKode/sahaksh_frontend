@@ -1377,6 +1377,71 @@ code {
     grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 200px) minmax(130px, auto);
 }
 
+.package-pricing {
+    display: grid;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--inset);
+}
+
+.package-pricing h3,
+.package-pricing p {
+    margin: 0;
+}
+
+.package-competition-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+}
+
+.package-competition-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+}
+
+.package-price-actions {
+    display: flex;
+    align-items: end;
+    gap: 12px;
+}
+
+.package-saved-row,
+.referral-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+}
+
+.referral-panel {
+    margin: 18px 0;
+}
+
+.referral-share,
+.referral-list {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.referral-row small {
+    display: block;
+    color: var(--muted);
+}
+
 .pricing-action {
     display: flex;
     justify-content: flex-end;
@@ -2577,6 +2642,10 @@ code {
 }
 
 .auth-aside {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -2643,6 +2712,11 @@ code {
     width: 100%;
     display: grid;
     place-items: center;
+}
+
+.join-checkout-page {
+    width: 100%;
+    max-width: 760px;
 }
 
 .auth-card {
@@ -2866,6 +2940,10 @@ code {
     }
 
     .auth-aside {
+        position: relative;
+        top: auto;
+        align-self: stretch;
+        height: auto;
         padding: 18px 20px;
         border-right: 0;
         border-bottom: 1px solid #2a2728;
@@ -3024,6 +3102,14 @@ code {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
+}
+
+@media (max-width: 680px) {
+    .package-price-actions,
+    .referral-row {
+        align-items: stretch;
+        flex-direction: column;
+    }
 }
 
 .public-card-grid {

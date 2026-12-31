@@ -1,15 +1,18 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { CreditCard, QrCode, RotateCcw } from "lucide-react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { PublicLayout } from "../../components/PublicLayout";
+import { CreditCard, RotateCcw } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PublicSocialLinks } from "../../components/PublicSocialLinks";
 import { QrTicketPass } from "../../components/QrCodeCard";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { authApi } from "../../features/auth/auth";
+import { useUsernameAvailability } from "../../features/auth/useUsernameAvailability";
+import { AuthShell } from "../../layouts/AuthShell";
 import {
   useCreateRazorpayOrder,
+  usePublicEvent,
+  usePublicEvents,
   usePublicOrganization,
   useVerifyRazorpayPayment,
 } from "../../features/events/hooks";
@@ -25,6 +28,7 @@ import {
   matchCategoryForWeight,
   weighInStatusLabel,
 } from "../../utils/format";
+import { findExactCompetitionPackage } from "../../utils/pricing";
 
 const BIO_CHARACTER_LIMIT = 280;
 
@@ -32,16 +36,23 @@ export default function JoinOrganizationPage() {
   const { codeOrSlug } = useParams();
   const [searchParams] = useSearchParams();
   const preselectedEventId = searchParams.get("eventId") ?? "";
-  const navigate = useNavigate();
+  const referralParam = searchParams.get("referralCode") ?? searchParams.get("ref") ?? "";
   const { startSession } = useAuth();
 
-  const [lookupInput, setLookupInput] = useState(codeOrSlug ?? "");
   const activeCode = codeOrSlug ?? "";
-  const orgQuery = usePublicOrganization(activeCode);
+  const [registrationSource, setRegistrationSource] = useState<"SELF" | "GYM" | "USER_REFERRAL">(
+    activeCode || searchParams.get("gymCode") ? "GYM" : referralParam ? "USER_REFERRAL" : "SELF",
+  );
+  const [gymCode, setGymCode] = useState(activeCode || searchParams.get("gymCode") || "");
+  const [referralCode, setReferralCode] = useState(referralParam);
+  const organizationCode = activeCode || (registrationSource === "GYM" ? gymCode.trim() : "");
+  const orgQuery = usePublicOrganization(organizationCode);
+  const publicEventsQuery = usePublicEvents();
 
   const [role, setRole] = useState<"PARTICIPANT" | "VISITOR">("PARTICIPANT");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
+  const usernameAvailability = useUsernameAvailability(username);
   const [age, setAge] = useState("");
   const [weight, setWeight] = useState("");
   const [email, setEmail] = useState("");
@@ -52,6 +63,8 @@ export default function JoinOrganizationPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [bio, setBio] = useState("");
+  const [fitnessIndustryRelated, setFitnessIndustryRelated] = useState(false);
+  const [fitnessIndustryRole, setFitnessIndustryRole] = useState<"GYM_OWNER" | "TRAINER" | "COACH" | "OTHER">("OTHER");
   const [eventId, setEventId] = useState("");
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
@@ -80,8 +93,7 @@ export default function JoinOrganizationPage() {
   });
 
   const registerMutation = useMutation({
-    mutationFn: (payload: Parameters<typeof eventsApi.publicOrganizationRegister>[1]) =>
-      eventsApi.publicOrganizationRegister(activeCode, payload),
+    mutationFn: (payload: Parameters<typeof eventsApi.publicRegistration>[0]) => eventsApi.publicRegistration(payload),
     onSuccess: async (res) => {
       setRegistrationResult(res);
       setRegistrationToken(res.registrationToken);
@@ -89,14 +101,18 @@ export default function JoinOrganizationPage() {
       setRazorpayOrder(checkoutOrder);
     },
   });
+  const usernameSubmitError = duplicateFieldLabel(registerMutation.error) === "username";
 
+  const availableEvents = useMemo(
+    () => (orgQuery.data?.events.map((item) => item.event) ?? (registrationSource === "GYM" ? [] : publicEventsQuery.data ?? []))
+      .filter((event) => event.status === "PUBLISHED" || event.status === "LIVE"),
+    [orgQuery.data, publicEventsQuery.data, registrationSource],
+  );
   useEffect(() => {
-    if (orgQuery.data?.events.length && !eventId) {
-      const matched =
-        preselectedEventId && orgQuery.data.events.find((item) => idOf(item.event) === preselectedEventId);
-      setEventId(idOf((matched || orgQuery.data.events[0]).event));
+    if (!eventId && preselectedEventId && availableEvents.some((item) => idOf(item) === preselectedEventId)) {
+      setEventId(preselectedEventId);
     }
-  }, [eventId, orgQuery.data, preselectedEventId]);
+  }, [availableEvents, eventId, preselectedEventId]);
 
   useEffect(() => {
     if (!registerMutation.error) return;
@@ -106,27 +122,30 @@ export default function JoinOrganizationPage() {
     window.setTimeout(() => document.querySelector<HTMLInputElement>(`input[name="${inputName}"]`)?.focus(), 0);
   }, [registerMutation.error]);
 
-  const selectedEventEntry = useMemo(
-    () => orgQuery.data?.events.find((e) => idOf(e.event) === eventId),
-    [eventId, orgQuery.data],
-  );
-  const selectedEvent = selectedEventEntry?.event;
+  const selectedEventEntry = availableEvents.find((event) => idOf(event) === eventId);
+  const selectedEventQuery = usePublicEvent(!orgQuery.data ? selectedEventEntry?.slug : undefined);
+  const selectedEvent = orgQuery.data
+    ? orgQuery.data.events.find((item) => idOf(item.event) === eventId)?.event
+    : selectedEventQuery.data;
   const activePricing = selectedEvent?.pricings ?? [];
   const regPrice = activePricing.find((p) => p.chargeType === "EVENT_REGISTRATION");
   const compPrice = activePricing.find((p) => p.chargeType === "COMPETITION_ENTRY");
+  const packagePrice = findExactCompetitionPackage(activePricing, selectedCompetitions);
   const ticketPrice = activePricing.find((p) => p.chargeType === "TICKET");
 
-  const participantPricingReady = Boolean(regPrice && (selectedCompetitions.length <= 1 || compPrice));
+  const participantPricingReady = Boolean(packagePrice || (regPrice && (selectedCompetitions.length <= 1 || compPrice)));
   const visitorPricingReady = Boolean(ticketPrice);
 
   const estimatedTotal = useMemo(() => {
     if (role === "PARTICIPANT") {
-      if (!selectedCompetitions.length || !regPrice) return null;
+      if (!selectedCompetitions.length) return null;
+      if (packagePrice) return packagePrice.amount;
+      if (!regPrice) return null;
       return regPrice.amount + Math.max(0, selectedCompetitions.length - 1) * (compPrice?.amount ?? 0);
     }
     if (!ticketPrice) return null;
     return ticketPrice.amount * Math.max(1, ticketQuantity);
-  }, [compPrice, regPrice, role, selectedCompetitions.length, ticketPrice, ticketQuantity]);
+  }, [compPrice, packagePrice, regPrice, role, selectedCompetitions.length, ticketPrice, ticketQuantity]);
 
   const toggleCompetition = (cId: string) =>
     setSelectedCompetitions((prev) =>
@@ -152,6 +171,11 @@ export default function JoinOrganizationPage() {
       password,
       bio: bio.trim() || undefined,
       eventId,
+      registrationSource,
+      gymCode: registrationSource === "GYM" ? organizationCode : undefined,
+      referralCode: registrationSource === "USER_REFERRAL" ? referralCode.trim() : undefined,
+      fitnessIndustryRelated,
+      fitnessIndustryRole: fitnessIndustryRelated ? fitnessIndustryRole : undefined,
       competitionIds: role === "PARTICIPANT" ? selectedCompetitions : undefined,
       quantity: role === "VISITOR" ? ticketQuantity : undefined,
     });
@@ -229,55 +253,53 @@ export default function JoinOrganizationPage() {
   };
 
   return (
-    <PublicLayout>
-      <div className="page">
+    <AuthShell>
+      <div className="page join-checkout-page">
         <header className="workspace-header">
           <p className="eyebrow">Join your local fitness community</p>
           <h1>
             {orgQuery.data
               ? `Join via ${orgQuery.data.organization.name}`
-              : "Join with your gym code"}
+              : activeCode
+                ? "Join through your organization"
+                : "Register for an event"}
           </h1>
           <p>
-            Take part in a friendly local challenge or come along to cheer. Fill in your profile, review the event
-            details and entry fee, then complete payment to get your gym-linked QR ticket.
+            Choose participant or visitor, select an event, then pay to activate the account and receive its QR pass.
           </p>
         </header>
 
         {orgQuery.data && <div className="public-organization-contact"><PublicSocialLinks {...orgQuery.data.organization} /></div>}
 
         {!activeCode && (
-          <Panel title="Enter organization code or name" eyebrow="Step 1">
-            <form
-              className="form-grid"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (lookupInput.trim()) navigate(`/join/${encodeURIComponent(lookupInput.trim())}`);
-              }}
-            >
+          <Panel title="Registration source" eyebrow="Step 1">
+            <div className="form-grid">
               <label>
-                Organization invite code or name
-                <input
-                  value={lookupInput}
-                  onChange={(e) => setLookupInput(e.target.value)}
-                  placeholder="e.g. IRONFO-3A9F12"
-                  required
-                />
+                How are you registering?
+                <select value={registrationSource} onChange={(event) => {
+                  const next = event.target.value as typeof registrationSource;
+                  setRegistrationSource(next);
+                  setEventId("");
+                  setSelectedCompetitions([]);
+                }}>
+                  <option value="SELF">Register myself</option>
+                  <option value="GYM">Through a gym referral</option>
+                  <option value="USER_REFERRAL">Through another user</option>
+                </select>
               </label>
-              <Button type="submit">
-                <QrCode size={15} aria-hidden="true" /> Load organization
-              </Button>
-            </form>
+              {registrationSource === "GYM" && <label>Gym invite code<input value={gymCode} onChange={(event) => { setGymCode(event.target.value); setEventId(""); setSelectedCompetitions([]); }} required /></label>}
+              {registrationSource === "USER_REFERRAL" && <label>User referral code<input value={referralCode} onChange={(event) => setReferralCode(event.target.value.toUpperCase())} required /></label>}
+            </div>
           </Panel>
         )}
 
-        {activeCode && orgQuery.isLoading && <LoadingState />}
-        {activeCode && orgQuery.error && (
+        {registrationSource === "GYM" && organizationCode && orgQuery.isLoading && <LoadingState />}
+        {registrationSource === "GYM" && organizationCode && orgQuery.error && (
           <ErrorState message={errorMessage(orgQuery.error, "Invalid or inactive organization invite link.")} />
         )}
 
-        {orgQuery.data && !registrationResult && (
-          <Panel title="Your registration details" eyebrow={`Code: ${orgQuery.data.organization.inviteCode ?? orgQuery.data.organization.slug}`}>
+        {(!activeCode || orgQuery.data) && !registrationResult && (
+          <Panel title="Your registration details" eyebrow={orgQuery.data ? `Organization: ${orgQuery.data.organization.name}` : "Event signup"}>
             <form className="form-grid" onSubmit={handleRegisterSubmit}>
               <label>
                 Register as
@@ -303,10 +325,10 @@ export default function JoinOrganizationPage() {
                   }}
                   required
                 >
-                  <option value="">Select approved event</option>
-                  {orgQuery.data.events.map((item) => (
-                    <option key={idOf(item.event)} value={idOf(item.event)}>
-                      {item.event.name} ({item.event.status})
+                  <option value="">Select event</option>
+                  {availableEvents.map((item) => (
+                    <option key={idOf(item)} value={idOf(item)}>
+                      {item.name} ({item.status})
                     </option>
                   ))}
                 </select>
@@ -321,12 +343,21 @@ export default function JoinOrganizationPage() {
                 <input
                   name="username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))}
+                  aria-invalid={usernameAvailability === "taken" || usernameSubmitError}
+                  aria-describedby={usernameSubmitError ? "join-username-duplicate" : "join-username-status"}
+                  onChange={(e) => {
+                    setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""));
+                    registerMutation.reset();
+                  }}
                   placeholder="e.g. rohan_99"
                   minLength={3}
                   maxLength={30}
                   required
                 />
+                {usernameSubmitError && <small id="join-username-duplicate" className="field-error" role="alert">This username is already taken. Choose another username.</small>}
+                {!usernameSubmitError && <small id="join-username-status" className={usernameAvailability === "taken" ? "field-error" : usernameAvailability === "available" ? "success-message" : "field-hint"} role={usernameAvailability === "taken" ? "alert" : "status"}>
+                  {usernameAvailability === "checking" ? "Checking username…" : usernameAvailability === "available" ? "Username is available." : usernameAvailability === "taken" ? "This username is already taken." : usernameAvailability === "error" ? "Could not check username availability. You can still try to register." : ""}
+                </small>}
               </label>
               <label>
                 Age
@@ -376,7 +407,7 @@ export default function JoinOrganizationPage() {
                     {requestEmailCode.isPending ? "Sending code…" : emailVerificationId ? "Resend code" : "Send verification code"}
                   </Button>
                 </div>
-                {emailVerificationId && !emailVerified && (
+                {emailVerificationId && (
                   <div className="form-inline-two">
                     <label>
                       Email verification code
@@ -390,10 +421,10 @@ export default function JoinOrganizationPage() {
                     </label>
                     <Button
                       type="button"
-                      disabled={emailCode.length !== 6 || verifyEmailCode.isPending}
+                      disabled={emailVerified || emailCode.length !== 6 || verifyEmailCode.isPending}
                       onClick={() => verifyEmailCode.mutate()}
                     >
-                      {verifyEmailCode.isPending ? "Verifying…" : "Verify email"}
+                      {emailVerified ? "Email verified" : verifyEmailCode.isPending ? "Verifying…" : "Verify email"}
                     </Button>
                   </div>
                 )}
@@ -430,6 +461,8 @@ export default function JoinOrganizationPage() {
                 />
                 <small className="field-hint bio-counter">{bio.length}/{BIO_CHARACTER_LIMIT} characters</small>
               </label>
+              <label className="checkbox-label"><input type="checkbox" checked={fitnessIndustryRelated} onChange={(event) => setFitnessIndustryRelated(event.target.checked)} /> I work in the fitness industry</label>
+              {fitnessIndustryRelated && <label>Your role<select value={fitnessIndustryRole} onChange={(event) => setFitnessIndustryRole(event.target.value as typeof fitnessIndustryRole)}><option value="GYM_OWNER">Gym owner</option><option value="TRAINER">Trainer</option><option value="COACH">Coach</option><option value="OTHER">Other</option></select></label>}
 
               {role === "PARTICIPANT" && selectedEvent && (
                 <>
@@ -478,8 +511,8 @@ export default function JoinOrganizationPage() {
                     <b>Registration fee</b>
                     {estimatedTotal !== null ? (
                       <span>
-                        Total for {selectedCompetitions.length} competition(s):{" "}
-                        {formatCurrency(estimatedTotal, regPrice?.currency ?? "INR")}
+                        {packagePrice ? "Package total" : `Total for ${selectedCompetitions.length} competition(s)`}:{" "}
+                        {formatCurrency(estimatedTotal, packagePrice?.currency ?? regPrice?.currency ?? "INR")}
                       </span>
                     ) : (
                       <span>Select at least one competition to view fee.</span>
@@ -523,6 +556,8 @@ export default function JoinOrganizationPage() {
               <Button
                 disabled={
                   registerMutation.isPending ||
+                  usernameAvailability === "checking" ||
+                  usernameAvailability === "taken" ||
                   createCheckout.isPending ||
                   !eventId ||
                   (!email.trim() && !phone.trim()) ||
@@ -543,7 +578,7 @@ export default function JoinOrganizationPage() {
             <div className="form-grid">
               <div className="quick-stat">
                 <span>
-                  {registrationResult.organization.name} ·{" "}
+                  {registrationResult.organization?.name ?? "Independent registration"} ·{" "}
                   {registrationResult.order.orderNo ?? idOf(registrationResult.order)}
                 </span>
                 <StatusBadge
@@ -623,9 +658,9 @@ export default function JoinOrganizationPage() {
               {paymentResult?.payment.status === "CAPTURED" && (
                 <>
                   <p className="success-message" role="status">
-                    Payment captured at {formatDateTime(paymentResult.payment.verifiedAt)}! You are registered under{" "}
-                    {registrationResult.organization.name}. Final category will be labeled at the time of weigh-in by
-                    organisers.
+                    Payment captured at {formatDateTime(paymentResult.payment.verifiedAt)}! {registrationResult.organization
+                      ? `Your registration through ${registrationResult.organization.name} is confirmed.`
+                      : "Your independent event registration is confirmed."} Final category will be labeled at the time of weigh-in by organisers.
                   </p>
                   {registrationResult.competitionEntries?.length ? (
                     <div className="price-preview">
@@ -667,6 +702,6 @@ export default function JoinOrganizationPage() {
           </Panel>
         )}
       </div>
-    </PublicLayout>
+    </AuthShell>
   );
 }

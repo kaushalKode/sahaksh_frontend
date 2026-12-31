@@ -59,6 +59,8 @@ export default function PricingTicketsPage() {
   const scanCheckin = useScanCheckin();
 
   const [priceForm, setPriceForm] = useState<EventPricingInput>(defaultForm);
+  const [packageCompetitionIds, setPackageCompetitionIds] = useState<string[]>([]);
+  const [packageAmount, setPackageAmount] = useState(0);
   const [orderItemId, setOrderItemId] = useState("");
   const [manualTicketId, setManualTicketId] = useState("");
   const [qrInput, setQrInput] = useState("");
@@ -305,6 +307,77 @@ export default function PricingTicketsPage() {
               {createPricing.isPending ? "Saving…" : "Publish pricing"}
             </Button>
           </form>
+          <section className="package-pricing">
+            <h3>Competition package / combo price</h3>
+            <p className="muted">
+              Select the exact competition combination and set one total price. The package applies when a participant selects this same combination during registration.
+            </p>
+            {!eventId && <p className="muted">Select an event to configure a package.</p>}
+            {competitions.isLoading && <p className="muted">Loading competitions…</p>}
+            {competitions.data?.length ? (
+              <div className="package-competition-list">
+                {competitions.data.map((competition) => {
+                  const competitionId = idOf(competition);
+                  return (
+                    <label className="package-competition-option" key={competitionId}>
+                      <input
+                        type="checkbox"
+                        checked={packageCompetitionIds.includes(competitionId)}
+                        onChange={(event) => setPackageCompetitionIds((current) =>
+                          event.target.checked
+                            ? [...current, competitionId]
+                            : current.filter((id) => id !== competitionId),
+                        )}
+                      />
+                      {competition.name}
+                    </label>
+                  );
+                })}
+              </div>
+            ) : null}
+            {competitions.error && <p className="field-error" role="alert">{errorMessage(competitions.error)}</p>}
+            <div className="package-price-actions">
+              <label>
+                Package total (INR)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={packageAmount}
+                  onChange={(event) => setPackageAmount(Number(event.target.value))}
+                />
+              </label>
+              <Button
+                type="button"
+                disabled={!eventId || packageCompetitionIds.length < 2 || packageAmount < 0 || createPricing.isPending}
+                onClick={() => createPricing.mutate({
+                  eventId,
+                  payload: {
+                    chargeType: "COMPETITION_PACKAGE",
+                    competitionIds: packageCompetitionIds,
+                    amount: packageAmount,
+                    currency: "INR",
+                  },
+                }, { onSuccess: () => { setPackageCompetitionIds([]); setPackageAmount(0); } })}
+              >
+                {createPricing.isPending ? "Saving package…" : "Create package price"}
+              </Button>
+            </div>
+            {pricing.data?.filter((rule) => rule.chargeType === "COMPETITION_PACKAGE").map((rule) => {
+              const bundleNames = rule.competitionIds?.map((competitionId) =>
+                competitions.data?.find((competition) => idOf(competition) === competitionId)?.name ?? competitionId,
+              );
+              return (
+                <article className="package-saved-row" key={idOf(rule)}>
+                  <strong>{formatCurrency(rule.amount, rule.currency)}</strong>
+                  <span>{bundleNames?.join(" + ") || "Competition package"}</span>
+                  <StatusBadge tone={rule.status === "INACTIVE" ? "neutral" : "success"}>
+                    {rule.status ?? "ACTIVE"}
+                  </StatusBadge>
+                </article>
+              );
+            })}
+          </section>
         </Panel>
       )}
 

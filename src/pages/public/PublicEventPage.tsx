@@ -436,9 +436,10 @@ export default function PublicEventPage() {
   }, [cardItems]);
 
   const gymScorecard = useMemo(() => {
-    const gyms = new Map<string, { name: string; organizationId?: string; slug?: string; logoUrl?: string | null; participants: number; gold: number; silver: number; bronze: number; score: number }>();
+    const gyms = new Map<string, { name: string; groupType?: string; organizationId?: string; slug?: string; logoUrl?: string | null; participants: number; gold: number; silver: number; bronze: number; score: number }>();
     scorecardRows.forEach(({ participant }) => {
-      const name = participant.organization?.name ?? "Independent";
+      if (!participant.organization?.name) return;
+      const name = participant.organization.name;
       const organization = event?.organizations?.find((item) => item.name === name);
       // Depending on which public endpoint supplied the row, the logo can be
       // flattened or nested under the populated organization object.
@@ -479,10 +480,22 @@ export default function PublicEventPage() {
       if (rank === 2) current.silver += 1;
       if (rank === 3) current.bronze += 1;
       current.score += participant.result?.score ?? 0;
-      gyms.set(name, current);
+      gyms.set(organizationKey, current);
+    });
+    (publicLeaderboard.data?.gymLeaderboard ?? []).filter((row) => row.groupType === "USER_REFERRAL").forEach((row) => {
+      const key = `referral:${row.referrerUserId ?? row.name}`;
+      gyms.set(key, {
+        name: row.name,
+        groupType: "USER_REFERRAL",
+        participants: Number(row.participants ?? 0),
+        gold: Number(row.gold ?? 0),
+        silver: Number(row.silver ?? 0),
+        bronze: Number(row.bronze ?? 0),
+        score: Number(row.score ?? row.points ?? 0),
+      });
     });
     return [...gyms.values()].sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze || b.score - a.score);
-  }, [scorecardRows, event?.organizations, publicOrganizationLogoBySlug]);
+  }, [scorecardRows, event?.organizations, publicOrganizationLogoBySlug, publicLeaderboard.data?.gymLeaderboard]);
 
   const activeGym = useMemo(
     () => gymScorecard.find((gym) => gym.name === activeGymName) ?? null,
@@ -810,8 +823,8 @@ export default function PublicEventPage() {
               <div className="scorecard-mini-heading"><strong>Gym leaderboard</strong><span className="muted">Top 10</span></div>
               <div className="scorecard-column-heading gym-column-heading"><span>Gym</span><span>Participants</span><span>Gold</span><span>Silver</span><span>Bronze</span><span>Total medals</span></div>
               {gymScorecard.slice(0, 10).map((gym, index) => (
-                <div className="scorecard-line gym-scorecard-row" key={`detail-${gym.name}`}>
-                  <button type="button" className="gym-scorecard-name leaderboard-gym-trigger" onClick={() => setActiveGymName(gym.name)} aria-label={`View ${gym.name} details`}><Avatar src={gym.logoUrl} name={gym.name} size="sm" /><span>#{index + 1} {gym.name}</span></button>
+                <div className="scorecard-line gym-scorecard-row" key={`detail-${gym.groupType ?? "gym"}-${gym.name}`}>
+                  {gym.groupType === "USER_REFERRAL" ? <span className="gym-scorecard-name"><Avatar name={gym.name} size="sm" /><span>#{index + 1} {gym.name}<small>Referral group</small></span></span> : <button type="button" className="gym-scorecard-name leaderboard-gym-trigger" onClick={() => setActiveGymName(gym.name)} aria-label={`View ${gym.name} details`}><Avatar src={gym.logoUrl} name={gym.name} size="sm" /><span>#{index + 1} {gym.name}</span></button>}
                   <span>{gym.participants}</span>
                   <span>{gym.gold}</span>
                   <span>{gym.silver}</span>
@@ -1266,7 +1279,7 @@ export default function PublicEventPage() {
         <div className="scorecard-brand"><img src={sahakshLogo} alt="Sahaksh League logo" /><strong>SAHAKSH LEAGUE</strong><span>Gym medal distribution</span></div>
         <div className="scorecard-column-heading gym-column-heading"><span>Gym</span><span>Participants</span><span>Gold</span><span>Silver</span><span>Bronze</span><span>Total medals</span></div>
         <div className="full-scorecard-list gym-full-detailed">
-           {gymScorecard.map((gym, index) => <div className={`scorecard-line gym-scorecard-row medal-row medal-${index + 1}`} key={`full-detail-${gym.name}`}><button type="button" className="gym-scorecard-name leaderboard-gym-trigger" onClick={() => setActiveGymName(gym.name)} aria-label={`View ${gym.name} details`}><Avatar src={gym.logoUrl} name={gym.name} size="sm" /><span>#{index + 1} {gym.name}</span></button><span>{gym.participants}</span><span>{gym.gold}</span><span>{gym.silver}</span><span>{gym.bronze}</span><span>{gym.gold + gym.silver + gym.bronze}</span></div>)}
+           {gymScorecard.map((gym, index) => <div className={`scorecard-line gym-scorecard-row medal-row medal-${index + 1}`} key={`full-detail-${gym.groupType ?? "gym"}-${gym.name}`}>{gym.groupType === "USER_REFERRAL" ? <span className="gym-scorecard-name"><Avatar name={gym.name} size="sm" /><span>#{index + 1} {gym.name}<small>Referral group</small></span></span> : <button type="button" className="gym-scorecard-name leaderboard-gym-trigger" onClick={() => setActiveGymName(gym.name)} aria-label={`View ${gym.name} details`}><Avatar src={gym.logoUrl} name={gym.name} size="sm" /><span>#{index + 1} {gym.name}</span></button>}<span>{gym.participants}</span><span>{gym.gold}</span><span>{gym.silver}</span><span>{gym.bronze}</span><span>{gym.gold + gym.silver + gym.bronze}</span></div>)}
           {!gymScorecard.length && <p className="muted">Medal standings will appear after results are published.</p>}
         </div>
         <div className="full-scorecard-list gym-full-old">

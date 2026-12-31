@@ -18,7 +18,6 @@ import {
   Mail,
   MapPinned,
   Network,
-  QrCode,
   Rocket,
   ShieldCheck,
   Sparkles,
@@ -349,8 +348,8 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
                 <Trophy size={15} aria-hidden="true" /> Find Local Events
               </Link>
             )}
-            <Link className="button secondary" to="/join">
-              <QrCode size={15} aria-hidden="true" /> Join with Your Gym Code
+            <Link className="button secondary" to="/register">
+              <Trophy size={15} aria-hidden="true" /> Join an Event
             </Link>
             <a className="button secondary" href={`mailto:${sahakshBrand.contactEmail}`}>
               <Mail size={15} aria-hidden="true" /> Partner as a Local Business <ArrowRight size={14} aria-hidden="true" />

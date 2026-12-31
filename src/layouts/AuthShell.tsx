@@ -36,9 +36,9 @@ export function AuthShell({ children }: PropsWithChildren) {
           <p className="eyebrow">Show Up · Cheer On · Grow Together</p>
           <h2>Your passion. Your friends. Your local stage.</h2>
           <ul>
-            <li>Make time for a friendly local fitness challenge, with room for everyday enthusiasts and first-time competitors.</li>
-            <li>Bring your gym friends, cheer for your neighbours and celebrate the effort behind every score.</li>
-            <li>Join through your gym&apos;s invite link or code to unlock your official QR entry pass.</li>
+            <li>Register yourself or join through a gym or user referral.</li>
+            <li>Choose Participant and competitions, or Visitor and ticket quantity.</li>
+            <li>Complete payment to activate the account and receive an event QR pass.</li>
           </ul>
           <p className="muted" style={{ marginTop: 14 }}>
             Support: <a className="footer-email" href="mailto:info@sahaksh.com">info@sahaksh.com</a>

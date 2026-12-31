@@ -35,8 +35,8 @@ export function PublicLayout({ children }: PropsWithChildren) {
           <NavLink to="/about" className={({ isActive }) => (isActive ? "nav-active" : undefined)}>
             About Us
           </NavLink>
-          <Link className="button" to="/join">
-            Join with Your Gym Code
+          <Link className="button" to="/register">
+            Join an Event
           </Link>
           {session ? (
             <Link className="button secondary" to="/home">
@@ -68,7 +68,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
           <Link to="/about">About Us</Link>
           <Link to="/terms">Terms &amp; Conditions</Link>
           <Link to="/privacy">Privacy Policy</Link>
-          <Link to="/join">Join with Your Gym Code</Link>
+          <Link to="/register">Join an Event</Link>
           <Link to="/login">Sign in</Link>
         </div>
       </footer>

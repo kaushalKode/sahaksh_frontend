@@ -343,6 +343,26 @@ export const eventsApi = {
     api
       .post<OrgJoinRegisterResponse>(`/public/organizations/${encodeURIComponent(codeOrSlug)}/register`, payload)
       .then((r) => r.data),
+  publicRegistration: (payload: {
+    role: "PARTICIPANT" | "VISITOR";
+    name: string;
+    username: string;
+    email?: string;
+    emailVerificationId?: string;
+    phone?: string;
+    password: string;
+    age: number;
+    weight: number;
+    bio?: string;
+    eventId: string;
+    registrationSource: "SELF" | "GYM" | "USER_REFERRAL";
+    gymCode?: string;
+    referralCode?: string;
+    fitnessIndustryRelated?: boolean;
+    fitnessIndustryRole?: "GYM_OWNER" | "TRAINER" | "COACH" | "OTHER";
+    competitionIds?: string[];
+    quantity?: number;
+  }) => api.post<OrgJoinRegisterResponse>("/public/registrations", payload).then((r) => r.data),
 
   // Commerce: Orders, Payments, Commissions, Refunds
   orders: (eventId: string, signal?: AbortSignal) =>

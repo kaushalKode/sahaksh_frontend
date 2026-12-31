@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, ExternalLink, MapPin, Save, Trophy } from "../../components/LeagueIcons";
 import { Link } from "react-router-dom";
 import { QrTicketPass } from "../../components/QrCodeCard";
+import { ReferralPanel } from "../../components/ReferralPanel";
 import { Button, ErrorState, LoadingState, Panel, StatCard, StatusBadge } from "../../components/ui";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { authApi } from "../../features/auth/auth";
@@ -138,6 +139,8 @@ export default function ParticipantPortalPage() {
             </div>
           )}
         </header>
+
+        <ReferralPanel userId={session.user.id} referralCode={session.user.referralCode} />
 
         <section className="metric-grid" style={{ marginBottom: 18 }}>
           <StatCard

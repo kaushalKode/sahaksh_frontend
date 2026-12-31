@@ -18,6 +18,7 @@ import { QrCodeImage, QrTicketPass, downloadQrPng, shareQrPng } from "../../comp
 import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { SessionShell } from "../../layouts/SessionShell";
+import { useUsernameAvailability } from "../../features/auth/useUsernameAvailability";
 import { eventsApi } from "../../services/api/events";
 import {
   useCreatePaymentCheckout,
@@ -54,6 +55,7 @@ import type {
 import { exportRosterToExcel, exportRosterToPdf } from "../../utils/exportRoster";
 import {
   asRecord,
+  duplicateFieldLabel,
   errorMessage,
   formatCurrency,
   formatDateTime,
@@ -62,6 +64,7 @@ import {
   matchCategoryForWeight,
   weighInStatusLabel,
 } from "../../utils/format";
+import { findExactCompetitionPackage } from "../../utils/pricing";
 
 type UserForm = {
   name: string;
@@ -107,6 +110,7 @@ export default function OrganizationPortalPage() {
   const updateOrganization = useUpdateOrganization();
   const createParticipantCheckout = useCreateAndRegisterParticipant();
   const createVisitorCheckout = useCreateAndCheckoutVisitor();
+  const usernameSubmitError = duplicateFieldLabel(createVisitorCheckout.error ?? createParticipantCheckout.error) === "username";
   const createCheckout = useCreatePaymentCheckout();
   const simulatePayment = useSimulateMockPayment();
   const regenerateInvite = useRegenerateOrganizationInvite();
@@ -118,6 +122,7 @@ export default function OrganizationPortalPage() {
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
   const [user, setUser] = useState<UserForm>(emptyUser);
+  const usernameAvailability = useUsernameAvailability(user.username);
   const [stepCache, setStepCache] = useState<StepCache>({});
   const [activeCheckout, setActiveCheckout] = useState<OrgCheckoutState | null>(null);
   const [paymentResult, setPaymentResult] = useState<MockPaymentResult | null>(null);
@@ -200,23 +205,29 @@ export default function OrganizationPortalPage() {
     () => activePricing.find((item) => item.chargeType === "COMPETITION_ENTRY"),
     [activePricing],
   );
+  const packagePrice = useMemo(
+    () => findExactCompetitionPackage(activePricing, selectedCompetitions),
+    [activePricing, selectedCompetitions],
+  );
   const ticketPrice = useMemo(
     () => activePricing.find((item) => item.chargeType === "TICKET"),
     [activePricing],
   );
 
-  const participantPricingReady = Boolean(regPrice && (selectedCompetitions.length <= 1 || compPrice));
+  const participantPricingReady = Boolean(packagePrice || (regPrice && (selectedCompetitions.length <= 1 || compPrice)));
   const visitorPricingReady = Boolean(ticketPrice);
 
   const estimatedTotal = useMemo(() => {
     if (user.role === "PARTICIPANT") {
-      if (!selectedCompetitions.length || !regPrice) return null;
+      if (!selectedCompetitions.length) return null;
+      if (packagePrice) return packagePrice.amount;
+      if (!regPrice) return null;
       const additional = Math.max(0, selectedCompetitions.length - 1);
       return regPrice.amount + additional * (compPrice?.amount ?? 0);
     }
     if (!ticketPrice) return null;
     return ticketPrice.amount * Math.max(1, ticketQuantity);
-  }, [compPrice, regPrice, selectedCompetitions.length, ticketPrice, ticketQuantity, user.role]);
+  }, [compPrice, packagePrice, regPrice, selectedCompetitions.length, ticketPrice, ticketQuantity, user.role]);
 
   const inviteUrl = useMemo(() => {
     if (!invite.data?.invitePath) return "";
@@ -296,6 +307,7 @@ export default function OrganizationPortalPage() {
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!organizationId || !eventId) return;
+    if (usernameAvailability === "checking" || usernameAvailability === "taken") return;
     setPaymentResult(null);
     simulatePayment.reset();
     setRegistrationValidationError("");
@@ -619,7 +631,10 @@ export default function OrganizationPortalPage() {
                 <label>
                   Unique username
                   <input
+                    name="username"
                     value={user.username}
+                    aria-invalid={usernameAvailability === "taken" || usernameSubmitError}
+                    aria-describedby={usernameSubmitError ? "org-username-duplicate" : "org-username-status"}
                     onChange={(event) => {
                       setUser((current) => ({
                         ...current,
@@ -632,6 +647,10 @@ export default function OrganizationPortalPage() {
                     maxLength={30}
                     required
                   />
+                  {usernameSubmitError && <small id="org-username-duplicate" className="field-error" role="alert">This username is already taken. Choose another username.</small>}
+                  {!usernameSubmitError && <small id="org-username-status" className={usernameAvailability === "taken" ? "field-error" : usernameAvailability === "available" ? "success-message" : "field-hint"} role={usernameAvailability === "taken" ? "alert" : "status"}>
+                    {usernameAvailability === "checking" ? "Checking username…" : usernameAvailability === "available" ? "Username is available." : usernameAvailability === "taken" ? "This username is already taken." : usernameAvailability === "error" ? "Could not check username availability. You can still try to continue." : ""}
+                  </small>}
                 </label>
                 <label>
                   Age
@@ -775,8 +794,8 @@ export default function OrganizationPortalPage() {
                           ))}
                           {estimatedTotal !== null && (
                             <span>
-                              <b>Order total ({selectedCompetitions.length} comp):</b>{" "}
-                              {formatCurrency(estimatedTotal, regPrice?.currency ?? "INR")}
+                              <b>{packagePrice ? "Package total" : `Order total (${selectedCompetitions.length} comp):`}</b>{" "}
+                              {formatCurrency(estimatedTotal, packagePrice?.currency ?? regPrice?.currency ?? "INR")}
                             </span>
                           )}
                         </>
@@ -847,6 +866,8 @@ export default function OrganizationPortalPage() {
                 <Button
                   disabled={
                     isSubmitting ||
+                    usernameAvailability === "checking" ||
+                    usernameAvailability === "taken" ||
                     !organizations.data?.length ||
                     !eventId ||
                     (!user.email.trim() && !user.phone.trim()) ||

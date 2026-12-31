@@ -54,10 +54,10 @@ The account screen provides a password-change form for a signed-in user. The pub
 
 ### 2.2 Public account creation
 
-1. Open `/register`, choose **Participant** or **Visitor**, and enter the requested name, optional username, profile details and contact information.
-2. Provide an email address or phone number and a password of at least eight characters. Follow the email-code and/or WhatsApp OTP prompts for the contact details supplied. The interface states that codes expire after five minutes; availability depends on the server's delivery configuration.
-3. Submit the form and sign in or continue to the role home as directed.
-4. Creating a general account does **not** by itself buy an event ticket or complete event registration. Use the relevant gym invite/registration flow and confirm payment and ticket status.
+1. Open `/register` or `/join`, choose **Participant** or **Visitor**, and select self registration, a gym referral, or a user referral.
+2. Enter the requested account details and select a published event. Participants select one or more competitions; visitors select ticket quantity.
+3. Verify the email address with the email code, review the amount, and complete checkout. Phone numbers do not require WhatsApp OTP verification.
+4. The account, participant event entry (where applicable), and QR ticket are activated after payment is confirmed. If checkout is cancelled or fails, return to the pending checkout and retry payment.
 
 When an administrator creates an account using a temporary password, share it through an appropriate private channel and ask the user to change it after signing in. Never put passwords or verification codes into an event task or public comment.
 
@@ -172,7 +172,7 @@ The event-admin navigation is not a complete display of duty-specific permission
 
 **Organization registration:** With the appropriate assignment/duty, open **Organizations & Gyms**, select the assigned event and use **Register organization & Org Admin**. Provide the gym and designated admin details. An Event Admin must designate a separate organization administrator, not themselves. The Owner handles financial configuration and approval before gym registration opens.
 
-**Create attendee account:** In **Event workspace → Create attendee account**, choose Participant or Visitor, select an approved organization, and enter name, contact, optional username and a password of at least eight characters. If the approved-organization list cannot be loaded, the screen offers an organization-ID fallback; the backend still validates that the organization is approved for the event.
+**Paid attendee registration:** In **Event workspace → Paid attendee registration**, select an approved organization and open or copy its registration link. The attendee completes the shared event signup, selects competitions or ticket quantity, and pays before the backend creates the account and issues the QR ticket.
 
 Creating an attendee account creates the user and organization membership, and a participant profile when applicable. **It does not create an event entry, payment or ticket.** Direct the person to an authorized registration/payment flow and verify completion separately.
 

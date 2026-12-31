@@ -1,6 +1,8 @@
 import api from "../../services/api/client";
 import type { AuthSession } from "../../types/api";
 export const authApi = {
+  checkUsernameAvailability: (username: string) =>
+    api.get<{ username: string; available: boolean }>("/auth/username-availability", { params: { username } }).then((r) => r.data),
   requestEmailCode: (email: string) =>
     api.post<{ verificationId: string; expiresAt: string }>("/auth/email/request-code", { email }).then((r) => r.data),
   verifyEmailCode: (payload: { verificationId: string; code: string }) =>
@@ -38,13 +40,21 @@ export const authApi = {
     emailVerificationId?: string;
     password: string;
     role?: "PARTICIPANT" | "VISITOR";
+    registrationSource?: "SELF" | "GYM" | "USER_REFERRAL";
+    gymCode?: string;
+    referralCode?: string;
+    fitnessIndustryRelated?: boolean;
+    fitnessIndustryRole?: "GYM_OWNER" | "TRAINER" | "COACH" | "OTHER";
   }) =>
     api
       .post<{
         user: AuthSession["user"];
+        referral: { code: string; link: string };
         token: string;
       }>("/auth/register", payload)
       .then((r) => r.data),
+  myReferrals: (params: { limit?: number; offset?: number } = {}) =>
+    api.get<import("../../types/api").UserReferralsResponse>("/users/me/referrals", { params }).then((r) => r.data),
   me: () => api.get<AuthSession>("/auth/me").then((r) => r.data),
   updateMe: (payload: {
     name?: string;

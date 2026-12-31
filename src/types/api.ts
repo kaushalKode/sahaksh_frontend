@@ -20,6 +20,22 @@ export interface User {
   instagramUrl?: string | null;
   whatsappNumber?: string | null;
   status?: string;
+  referralCode?: string | null;
+}
+
+export interface UserReferral {
+  id: string;
+  name: string;
+  username?: string | null;
+  roles: Role[];
+  registrationSource?: "SELF" | "GYM" | "USER_REFERRAL" | string;
+  fitnessIndustryRole?: string | null;
+  createdAt: string;
+}
+
+export interface UserReferralsResponse {
+  referrals: UserReferral[];
+  pagination: { limit: number; offset: number; total: number };
 }
 
 export interface SessionRole {
@@ -156,12 +172,13 @@ export interface EventOrganization {
 export interface EventPricing {
   id: string;
   _id?: string;
-  chargeType: "EVENT_REGISTRATION" | "COMPETITION_ENTRY" | "TICKET" | "OTHER";
+  chargeType: "EVENT_REGISTRATION" | "COMPETITION_ENTRY" | "COMPETITION_PACKAGE" | "TICKET" | "OTHER";
   amount: number;
   currency: string;
   status?: "ACTIVE" | "INACTIVE";
   competitionId?: string | Competition;
   categoryId?: string | Category;
+  competitionIds?: string[];
   effectiveFrom?: string;
   effectiveTo?: string;
   createdAt?: string;
@@ -170,6 +187,7 @@ export interface EventPricing {
 export type EventPricingInput = Pick<EventPricing, "chargeType" | "amount" | "currency"> & {
   competitionId?: string;
   categoryId?: string;
+  competitionIds?: string[];
   effectiveFrom?: string;
   effectiveTo?: string;
 };
@@ -272,8 +290,8 @@ export interface EventRegistration {
   event?: Event;
   participantId?: string | Participant;
   participant?: Participant;
-  eventOrganizationId?: string | EventOrganization;
-  eventOrganization?: EventOrganization;
+  eventOrganizationId?: string | EventOrganization | null;
+  eventOrganization?: EventOrganization | null;
   competitions?: RegistrationCompetition[];
   ticket?: Ticket | null;
   status?: string;
@@ -347,8 +365,24 @@ export interface CompetitionVotesResponse {
 }
 
 export interface PublicLeaderboardResponse {
-  results: Result[];
-  entries: RegistrationCompetition[];
+  participantLeaderboard?: Array<Record<string, unknown>>;
+  gymLeaderboard?: Array<{
+    groupType?: "GYM" | "USER_REFERRAL" | string;
+    organizationId?: string;
+    referrerUserId?: string;
+    name: string;
+    slug?: string;
+    logoUrl?: string | null;
+    score?: number;
+    points?: number;
+    votes?: number;
+    participants: number;
+    gold?: number;
+    silver?: number;
+    bronze?: number;
+  }>;
+  results?: Result[];
+  entries?: RegistrationCompetition[];
   categoryLeaderboards?: Array<{
     competition?: Competition;
     category?: Category | null;
@@ -362,7 +396,6 @@ export interface PublicLeaderboardResponse {
   }>;
   preEventSupports: unknown[];
   liveAudienceScores: unknown[];
-  gymLeaderboard?: Array<{ organizationId: string; name: string; slug: string; logoUrl?: string | null; score: number; points: number; votes: number; participants: number }>;
 }
 
 export interface OrderItem {
@@ -702,8 +735,8 @@ export interface OrgJoinRegisterResponse {
   token?: string;
   membership: OrganizationMember | null;
   participant: Participant | null;
-  organization: { id: string; name: string; slug: string; inviteCode?: string | null };
-  eventOrganization: EventOrganization;
+  organization: { id: string; name: string; slug: string; inviteCode?: string | null } | null;
+  eventOrganization: EventOrganization | null;
   registration: EventRegistration | null;
   competitionEntries: RegistrationCompetition[];
   order: Order;

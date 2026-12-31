@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Flame, Images, MapPin, QrCode, Trophy, Users } from "../../components/LeagueIcons";
+import { ArrowRight, CalendarDays, Flame, Images, MapPin, Trophy, Users } from "../../components/LeagueIcons";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
@@ -29,8 +29,8 @@ function eventStatusTone(status: string): "live" | "success" | "info" | "warning
 }
 
 const participantSteps = [
-  "Get the invite link, QR code, or gym code from your organization admin.",
-  "Enter your name, unique username, age, weight, contact, and choose your event & competitions.",
+  "Open self registration or use a gym or user referral link.",
+  "Enter your account details, choose an event, and select your competitions.",
   "Review the entry fee and complete payment to confirm your place.",
   "Download your Participant QR Ticket and check rules, schedule, and venue in your Participant Portal.",
 ];
@@ -43,8 +43,8 @@ const gymSteps = [
 ];
 
 const visitorSteps = [
-  "Open your gym or organization's invite link / QR code (or register directly).",
-  "Enter your name, unique username, age, weight, and select the event ticket quantity.",
+  "Open self registration or use a gym or user referral link.",
+  "Enter your account details, choose an event, and select ticket quantity.",
   "Complete payment to automatically issue your Visitor QR Entry Ticket.",
   "Download your QR pass, cheer for friends and neighbours, and leave an encouraging comment.",
 ];
@@ -204,7 +204,7 @@ export default function PublicHomePage() {
                 <Link className="lego-link" to="/events/sahaksh-league-2026/event-day"><Trophy size={15} /> Event day display</Link>
                 {spotlightEvent && <Link className="lego-link" to={`/events/${spotlightEvent.slug}#leaderboard`}><Trophy size={15} /> Leaderboards</Link>}
                 {spotlightEvent && <button type="button" className="lego-link" onClick={() => setPhotosOpen(true)}><Images size={15} /> Event gallery</button>}
-                <Link className="lego-link" to="/join"><QrCode size={15} /> Join with your gym code</Link>
+                <Link className="lego-link" to="/register"><CalendarDays size={15} /> Join an Event</Link>
                 <a className="lego-link" href="#about"><Users size={15} /> Our story</a>
               </div>
             </aside>
