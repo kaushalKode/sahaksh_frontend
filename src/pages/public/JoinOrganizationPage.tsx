@@ -14,6 +14,7 @@ import {
   usePublicEvent,
   usePublicEvents,
   usePublicOrganization,
+  useUploadAvatar,
   useVerifyRazorpayPayment,
 } from "../../features/events/hooks";
 import { eventsApi } from "../../services/api/events";
@@ -63,12 +64,25 @@ export default function JoinOrganizationPage() {
   const [emailVerificationMessage, setEmailVerificationMessage] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [displayImageFile, setDisplayImageFile] = useState<File | null>(null);
+  const [displayImagePreview, setDisplayImagePreview] = useState("");
+  const [displayImageMessage, setDisplayImageMessage] = useState("");
   const [bio, setBio] = useState("");
   const [fitnessIndustryRelated, setFitnessIndustryRelated] = useState(false);
   const [fitnessIndustryRole, setFitnessIndustryRole] = useState<"GYM_OWNER" | "TRAINER" | "COACH" | "OTHER">("OTHER");
   const [eventId, setEventId] = useState("");
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
+
+  useEffect(() => {
+    if (!displayImageFile) {
+      setDisplayImagePreview("");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(displayImageFile);
+    setDisplayImagePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [displayImageFile]);
 
   const [registrationResult, setRegistrationResult] = useState<OrgJoinRegisterResponse | null>(null);
   const [registrationToken, setRegistrationToken] = useState<string | null>(null);
@@ -78,6 +92,7 @@ export default function JoinOrganizationPage() {
 
   const createCheckout = useCreateRazorpayOrder();
   const verifyPayment = useVerifyRazorpayPayment();
+  const uploadAvatar = useUploadAvatar();
   const requestEmailCode = useMutation({
     mutationFn: () => authApi.requestEmailCode(email.trim()),
     onSuccess: (result) => {
@@ -217,6 +232,14 @@ export default function JoinOrganizationPage() {
           startSession(result.token);
           setPaymentResult(result);
           setPaymentMessage(null);
+          if (role === "PARTICIPANT" && displayImageFile) {
+            try {
+              await uploadAvatar.mutateAsync(displayImageFile);
+              setDisplayImageMessage("Your display image was saved to your profile.");
+            } catch (uploadError) {
+              setDisplayImageMessage(`Registration succeeded, but the image could not be saved. You can upload it from your profile settings. ${errorMessage(uploadError)}`);
+            }
+          }
         } catch (error) {
           setPaymentMessage(errorMessage(error, "Payment verification failed. Please contact support if you were charged."));
         }
@@ -383,6 +406,36 @@ export default function JoinOrganizationPage() {
                   required
                 />
               </label>
+              {role === "PARTICIPANT" && (
+                <div className="form-field">
+                  <label htmlFor="participant-display-image">Display image (optional)</label>
+                  <input
+                    id="participant-display-image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      if (file && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+                        setDisplayImageFile(null);
+                        setDisplayImageMessage("Choose a JPG, PNG, WebP, or GIF image.");
+                        event.target.value = "";
+                        return;
+                      }
+                      if (file && file.size > 10 * 1024 * 1024) {
+                        setDisplayImageFile(null);
+                        setDisplayImageMessage("Choose an image smaller than 10 MB.");
+                        event.target.value = "";
+                        return;
+                      }
+                      setDisplayImageFile(file);
+                      setDisplayImageMessage("");
+                    }}
+                  />
+                  <small className="field-hint">This image will be used for your profile, event listings, and participant dashboard display.</small>
+                  {displayImagePreview && <img className="profile-avatar" src={displayImagePreview} alt="Selected participant display image preview" />}
+                  {displayImageMessage && <small className={displayImageMessage.startsWith("Your display image") ? "success-message" : "field-error"} role="status">{displayImageMessage}</small>}
+                </div>
+              )}
               <label>
                 Email
                 <input
@@ -663,6 +716,7 @@ export default function JoinOrganizationPage() {
                       ? `Your registration through ${registrationResult.organization.name} is confirmed.`
                       : "Your independent event registration is confirmed."} Final category will be labeled at the time of weigh-in by organisers.
                   </p>
+                  {displayImageMessage && <p className={displayImageMessage.startsWith("Your display image") ? "success-message" : "field-error"} role="status">{displayImageMessage}</p>}
                   {registrationResult.competitionEntries?.length ? (
                     <div className="price-preview">
                       <b>Your registered competitions &amp; categories</b>
