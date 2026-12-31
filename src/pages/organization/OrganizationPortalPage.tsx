@@ -65,7 +65,7 @@ import {
   matchCategoryForWeight,
   weighInStatusLabel,
 } from "../../utils/format";
-import { findExactCompetitionPackage } from "../../utils/pricing";
+import { findApplicableCompetitionPackage } from "../../utils/pricing";
 
 type UserForm = {
   name: string;
@@ -207,7 +207,7 @@ export default function OrganizationPortalPage() {
     [activePricing],
   );
   const packagePrice = useMemo(
-    () => findExactCompetitionPackage(activePricing, selectedCompetitions),
+    () => findApplicableCompetitionPackage(activePricing, selectedCompetitions),
     [activePricing, selectedCompetitions],
   );
   const ticketPrice = useMemo(
@@ -215,14 +215,14 @@ export default function OrganizationPortalPage() {
     [activePricing],
   );
 
-  const participantPricingReady = Boolean(packagePrice || (regPrice && (selectedCompetitions.length <= 1 || compPrice)));
+  const participantPricingReady = Boolean(regPrice && (packagePrice || selectedCompetitions.length <= 1 || compPrice));
   const visitorPricingReady = Boolean(ticketPrice);
 
   const estimatedTotal = useMemo(() => {
     if (user.role === "PARTICIPANT") {
       if (!selectedCompetitions.length) return null;
-      if (packagePrice) return packagePrice.amount;
       if (!regPrice) return null;
+      if (packagePrice) return regPrice.amount + packagePrice.amount;
       const additional = Math.max(0, selectedCompetitions.length - 1);
       return regPrice.amount + additional * (compPrice?.amount ?? 0);
     }
@@ -529,6 +529,13 @@ export default function OrganizationPortalPage() {
   const setupError = createVisitorCheckout.error ?? createParticipantCheckout.error;
   const isCaptured = paymentResult?.payment.status === "CAPTURED";
   const isFailed = paymentResult?.payment.status === "FAILED";
+  const checkoutGst = activeCheckout
+    ? {
+        subtotal: Number(activeCheckout.order.subtotal ?? activeCheckout.checkout.amount),
+        gst: Number(activeCheckout.order.total ?? activeCheckout.checkout.amount) - Number(activeCheckout.order.subtotal ?? activeCheckout.checkout.amount),
+        total: Number(activeCheckout.order.total ?? activeCheckout.checkout.amount),
+      }
+    : null;
 
   return (
     <SessionShell>
@@ -795,7 +802,7 @@ export default function OrganizationPortalPage() {
                           ))}
                           {estimatedTotal !== null && (
                             <span>
-                              <b>{packagePrice ? "Package total" : `Order total (${selectedCompetitions.length} comp):`}</b>{" "}
+                              <b>{packagePrice ? "Order total (registration + package):" : `Order total (${selectedCompetitions.length} comp):`}</b>{" "}
                               {formatCurrency(estimatedTotal, packagePrice?.currency ?? regPrice?.currency ?? "INR")}
                             </span>
                           )}
@@ -928,10 +935,16 @@ export default function OrganizationPortalPage() {
                       </small>
                     </>
                   ) : null}
-                  <span>
-                    <b>Total due:</b>{" "}
-                    {formatCurrency(activeCheckout.checkout.amount, activeCheckout.checkout.currency)}
-                  </span>
+                  {checkoutGst && (
+                    <>
+                      <span>Amount before GST: {formatCurrency(checkoutGst.subtotal, activeCheckout.checkout.currency)}</span>
+                      <span>GST (18%): {formatCurrency(checkoutGst.gst, activeCheckout.checkout.currency)}</span>
+                      <span><b>Total including GST: {formatCurrency(checkoutGst.total, activeCheckout.checkout.currency)}</b></span>
+                      <small className="muted">
+                        Checkout session amount: {formatCurrency(activeCheckout.checkout.amount, activeCheckout.checkout.currency)}
+                      </small>
+                    </>
+                  )}
                 </div>
 
                 {!isCaptured && (

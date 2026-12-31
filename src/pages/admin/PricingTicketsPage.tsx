@@ -310,7 +310,7 @@ export default function PricingTicketsPage() {
           <section className="package-pricing">
             <h3>Competition package / combo price</h3>
             <p className="muted">
-              Select the exact competition combination and set one total price. The package applies when a participant selects this same combination during registration.
+              Set a package price for this competition combination. It applies when a participant selects all competitions in the package, even if they select additional competitions; event registration is charged separately.
             </p>
             {!eventId && <p className="muted">Select an event to configure a package.</p>}
             {competitions.isLoading && <p className="muted">Loading competitions…</p>}

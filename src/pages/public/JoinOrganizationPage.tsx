@@ -30,7 +30,7 @@ import {
   matchCategoryForWeight,
   weighInStatusLabel,
 } from "../../utils/format";
-import { findExactCompetitionPackage } from "../../utils/pricing";
+import { findApplicableCompetitionPackage } from "../../utils/pricing";
 
 const BIO_CHARACTER_LIMIT = 280;
 
@@ -146,22 +146,29 @@ export default function JoinOrganizationPage() {
   const activePricing = selectedEvent?.pricings ?? [];
   const regPrice = activePricing.find((p) => p.chargeType === "EVENT_REGISTRATION");
   const compPrice = activePricing.find((p) => p.chargeType === "COMPETITION_ENTRY");
-  const packagePrice = findExactCompetitionPackage(activePricing, selectedCompetitions);
+  const packagePrice = findApplicableCompetitionPackage(activePricing, selectedCompetitions);
   const ticketPrice = activePricing.find((p) => p.chargeType === "TICKET");
 
-  const participantPricingReady = Boolean(packagePrice || (regPrice && (selectedCompetitions.length <= 1 || compPrice)));
+  const participantPricingReady = Boolean(regPrice && (packagePrice || selectedCompetitions.length <= 1 || compPrice));
   const visitorPricingReady = Boolean(ticketPrice);
 
   const estimatedTotal = useMemo(() => {
     if (role === "PARTICIPANT") {
       if (!selectedCompetitions.length) return null;
-      if (packagePrice) return packagePrice.amount;
       if (!regPrice) return null;
+      if (packagePrice) return regPrice.amount + packagePrice.amount;
       return regPrice.amount + Math.max(0, selectedCompetitions.length - 1) * (compPrice?.amount ?? 0);
     }
     if (!ticketPrice) return null;
     return ticketPrice.amount * Math.max(1, ticketQuantity);
   }, [compPrice, packagePrice, regPrice, role, selectedCompetitions.length, ticketPrice, ticketQuantity]);
+  const checkoutGst = razorpayOrder && registrationResult
+    ? {
+        subtotal: Number(registrationResult.order.subtotal ?? razorpayOrder.amount / 100),
+        gst: Number(registrationResult.order.total ?? razorpayOrder.amount / 100) - Number(registrationResult.order.subtotal ?? razorpayOrder.amount / 100),
+        total: Number(registrationResult.order.total ?? razorpayOrder.amount / 100),
+      }
+    : null;
 
   const toggleCompetition = (cId: string) =>
     setSelectedCompetitions((prev) =>
@@ -565,7 +572,7 @@ export default function JoinOrganizationPage() {
                     <b>Registration fee</b>
                     {estimatedTotal !== null ? (
                       <span>
-                        {packagePrice ? "Package total" : `Total for ${selectedCompetitions.length} competition(s)`}:{" "}
+                        {packagePrice ? "Order total (registration + package)" : `Total for ${selectedCompetitions.length} competition(s)`}:{" "}
                         {formatCurrency(estimatedTotal, packagePrice?.currency ?? regPrice?.currency ?? "INR")}
                       </span>
                     ) : (
@@ -667,9 +674,16 @@ export default function JoinOrganizationPage() {
                     </small>
                   </>
                 ) : null}
-                <span>
-                  Amount due: {formatCurrency(razorpayOrder.amount / 100, razorpayOrder.currency)}
-                </span>
+                {checkoutGst && (
+                  <>
+                    <span>Amount before GST: {formatCurrency(checkoutGst.subtotal, razorpayOrder.currency)}</span>
+                    <span>GST (18%): {formatCurrency(checkoutGst.gst, razorpayOrder.currency)}</span>
+                    <span><b>Total including GST: {formatCurrency(checkoutGst.total, razorpayOrder.currency)}</b></span>
+                    <small className="muted">
+                      Current Razorpay order amount: {formatCurrency(razorpayOrder.amount / 100, razorpayOrder.currency)}
+                    </small>
+                  </>
+                )}
               </div>
 
               {paymentResult?.payment.status !== "CAPTURED" && (
