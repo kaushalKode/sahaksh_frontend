@@ -7,7 +7,7 @@ export function findApplicableCompetitionPackage(pricing: EventPricing[] | undef
     .filter((item) =>
       item.chargeType === "COMPETITION_PACKAGE" &&
       item.status !== "INACTIVE" &&
-      item.competitionIds?.length &&
+      item.competitionIds?.length >= 2 &&
       item.competitionIds.every((id) => selectedIds.has(String(id))),
     )
     .sort((a, b) => (b.competitionIds?.length ?? 0) - (a.competitionIds?.length ?? 0))[0];

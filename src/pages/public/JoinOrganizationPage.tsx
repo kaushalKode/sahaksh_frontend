@@ -147,21 +147,26 @@ export default function JoinOrganizationPage() {
   const regPrice = activePricing.find((p) => p.chargeType === "EVENT_REGISTRATION");
   const compPrice = activePricing.find((p) => p.chargeType === "COMPETITION_ENTRY");
   const packagePrice = findApplicableCompetitionPackage(activePricing, selectedCompetitions);
+  const uncoveredCompetitionCount = selectedCompetitions.filter(
+    (competitionId) => !packagePrice?.competitionIds?.map(String).includes(String(competitionId)),
+  ).length;
   const ticketPrice = activePricing.find((p) => p.chargeType === "TICKET");
 
-  const participantPricingReady = Boolean(regPrice && (packagePrice || selectedCompetitions.length <= 1 || compPrice));
+  const participantPricingReady = Boolean((uncoveredCompetitionCount === 0 || regPrice) && (uncoveredCompetitionCount <= 1 || compPrice));
   const visitorPricingReady = Boolean(ticketPrice);
 
   const estimatedTotal = useMemo(() => {
     if (role === "PARTICIPANT") {
       if (!selectedCompetitions.length) return null;
-      if (!regPrice) return null;
-      if (packagePrice) return regPrice.amount + packagePrice.amount;
-      return regPrice.amount + Math.max(0, selectedCompetitions.length - 1) * (compPrice?.amount ?? 0);
+      const regularEntryTotal = uncoveredCompetitionCount
+        ? (regPrice?.amount ?? 0) + Math.max(0, uncoveredCompetitionCount - 1) * (compPrice?.amount ?? 0)
+        : 0;
+      if (!regPrice && uncoveredCompetitionCount > 0) return null;
+      return (packagePrice?.amount ?? 0) + regularEntryTotal;
     }
     if (!ticketPrice) return null;
     return ticketPrice.amount * Math.max(1, ticketQuantity);
-  }, [compPrice, packagePrice, regPrice, role, selectedCompetitions.length, ticketPrice, ticketQuantity]);
+  }, [compPrice, uncoveredCompetitionCount, packagePrice, regPrice, role, selectedCompetitions.length, ticketPrice, ticketQuantity]);
   const checkoutGst = razorpayOrder && registrationResult
     ? {
         subtotal: Number(registrationResult.order.subtotal ?? razorpayOrder.amount / 100),

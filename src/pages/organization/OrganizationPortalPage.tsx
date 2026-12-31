@@ -210,25 +210,32 @@ export default function OrganizationPortalPage() {
     () => findApplicableCompetitionPackage(activePricing, selectedCompetitions),
     [activePricing, selectedCompetitions],
   );
+  const uncoveredCompetitionCount = useMemo(
+    () => selectedCompetitions.filter(
+      (competitionId) => !packagePrice?.competitionIds?.map(String).includes(String(competitionId)),
+    ).length,
+    [packagePrice, selectedCompetitions],
+  );
   const ticketPrice = useMemo(
     () => activePricing.find((item) => item.chargeType === "TICKET"),
     [activePricing],
   );
 
-  const participantPricingReady = Boolean(regPrice && (packagePrice || selectedCompetitions.length <= 1 || compPrice));
+  const participantPricingReady = Boolean((uncoveredCompetitionCount === 0 || regPrice) && (uncoveredCompetitionCount <= 1 || compPrice));
   const visitorPricingReady = Boolean(ticketPrice);
 
   const estimatedTotal = useMemo(() => {
     if (user.role === "PARTICIPANT") {
       if (!selectedCompetitions.length) return null;
-      if (!regPrice) return null;
-      if (packagePrice) return regPrice.amount + packagePrice.amount;
-      const additional = Math.max(0, selectedCompetitions.length - 1);
-      return regPrice.amount + additional * (compPrice?.amount ?? 0);
+      const regularEntryTotal = uncoveredCompetitionCount
+        ? (regPrice?.amount ?? 0) + Math.max(0, uncoveredCompetitionCount - 1) * (compPrice?.amount ?? 0)
+        : 0;
+      if (!regPrice && uncoveredCompetitionCount > 0) return null;
+      return (packagePrice?.amount ?? 0) + regularEntryTotal;
     }
     if (!ticketPrice) return null;
     return ticketPrice.amount * Math.max(1, ticketQuantity);
-  }, [compPrice, packagePrice, regPrice, selectedCompetitions.length, ticketPrice, ticketQuantity, user.role]);
+  }, [compPrice, uncoveredCompetitionCount, packagePrice, regPrice, selectedCompetitions.length, ticketPrice, ticketQuantity, user.role]);
 
   const inviteUrl = useMemo(() => {
     if (!invite.data?.invitePath) return "";
