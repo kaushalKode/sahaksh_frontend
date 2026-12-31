@@ -349,7 +349,7 @@ export function SahakshBrandSections({ includeEventsLink = true }: { includeEven
               </Link>
             )}
             <Link className="button secondary" to="/register">
-              <Trophy size={15} aria-hidden="true" /> Join an Event
+              <Trophy size={15} aria-hidden="true" /> Join the event
             </Link>
             <a className="button secondary" href={`mailto:${sahakshBrand.contactEmail}`}>
               <Mail size={15} aria-hidden="true" /> Partner as a Local Business <ArrowRight size={14} aria-hidden="true" />

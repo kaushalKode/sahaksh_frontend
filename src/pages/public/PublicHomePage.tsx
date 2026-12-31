@@ -102,6 +102,12 @@ export default function PublicHomePage() {
     queryFn: ({ signal }) => eventsApi.publicEvent(spotlightEvent!.slug, signal),
     enabled: Boolean(spotlightEvent?.slug),
   });
+  const liveCompetition = spotlightDetails.data?.competitions?.find((competition) => competition.status === "LIVE");
+  const liveCompetitionPath = spotlightEvent
+    ? liveCompetition
+      ? `/events/${spotlightEvent.slug}/competitions/${idOf(liveCompetition)}`
+      : `/events/${spotlightEvent.slug}`
+    : "/events";
   const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
   const gyms = spotlightDetails.data?.organizations ?? spotlightEvent?.organizations ?? [];
   const selectedGym = gyms.find((gym) => gym.id === selectedGymId);
@@ -183,9 +189,9 @@ export default function PublicHomePage() {
               <strong>{sahakshBrand.ambitionLine}</strong>
             </div>
             <div className="hero-actions">
-              <a className="button" href="#events">
+              <Link className="button" to={liveCompetitionPath}>
                 <Flame size={16} aria-hidden="true" /> Find Your Local Fitness Event
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -204,7 +210,7 @@ export default function PublicHomePage() {
                 <Link className="lego-link" to="/events/sahaksh-league-2026/event-day"><Trophy size={15} /> Event day display</Link>
                 {spotlightEvent && <Link className="lego-link" to={`/events/${spotlightEvent.slug}#leaderboard`}><Trophy size={15} /> Leaderboards</Link>}
                 {spotlightEvent && <button type="button" className="lego-link" onClick={() => setPhotosOpen(true)}><Images size={15} /> Event gallery</button>}
-                <Link className="lego-link" to="/register"><CalendarDays size={15} /> Join an Event</Link>
+                <Link className="lego-link" to="/register"><CalendarDays size={15} /> Join the event</Link>
                 <a className="lego-link" href="#about"><Users size={15} /> Our story</a>
               </div>
             </aside>

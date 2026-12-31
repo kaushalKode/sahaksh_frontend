@@ -36,7 +36,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
             About Us
           </NavLink>
           <Link className="button" to="/register">
-            Join an Event
+            Join the event
           </Link>
           {session ? (
             <Link className="button secondary" to="/home">
@@ -68,7 +68,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
           <Link to="/about">About Us</Link>
           <Link to="/terms">Terms &amp; Conditions</Link>
           <Link to="/privacy">Privacy Policy</Link>
-          <Link to="/register">Join an Event</Link>
+          <Link to="/register">Join the event</Link>
           <Link to="/login">Sign in</Link>
         </div>
       </footer>
