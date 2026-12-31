@@ -12,7 +12,7 @@ export function useUsernameAvailability(value: string): UsernameAvailability {
       setStatus("idle");
       return;
     }
-    if (!/^[a-z0-9_.-]{3,30}$/.test(username)) {
+    if (!/^[a-z0-9_]{3,30}$/.test(username)) {
       setStatus("idle");
       return;
     }

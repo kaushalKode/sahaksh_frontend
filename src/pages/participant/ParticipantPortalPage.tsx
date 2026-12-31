@@ -24,6 +24,7 @@ import {
   weighInStatusLabel,
 } from "../../utils/format";
 import { BIO_CHAR_LIMIT, charCount, limitChars } from "../../utils/textLimits";
+import { sanitizeUsername } from "../../utils/username";
 
 function venueLabel(event?: {
   venue?: string | { name?: string | null; address?: string | null; city?: string | null } | null;
@@ -200,7 +201,7 @@ export default function ParticipantPortalPage() {
                 Unique username
                 <input
                   value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))}
+                  onChange={(e) => setUsername(sanitizeUsername(e.target.value))}
                 />
               </label>
               <label>

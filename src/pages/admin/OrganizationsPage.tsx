@@ -4,6 +4,7 @@ import { Building2, Link2, Users } from "lucide-react";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { useUiStore } from "../../app/store/uiStore";
 import { useAuth } from "../../features/auth/AuthProvider";
+import { sanitizeUsername } from "../../utils/username";
 import { isOwner } from "../../features/auth/permissions";
 import {
   useEventOrganizations,
@@ -229,7 +230,7 @@ export default function OrganizationsPage() {
           </label>
           <label>
             Username
-            <input value={form.adminUsername} onChange={(event) => set("adminUsername", event.target.value)} placeholder="gym_admin_01" required />
+            <input value={form.adminUsername} onChange={(event) => set("adminUsername", sanitizeUsername(event.target.value))} placeholder="gym_admin_01" required />
           </label>
           <label>
             Email

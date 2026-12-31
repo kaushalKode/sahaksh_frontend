@@ -6,6 +6,7 @@ import { useAuth } from "../../features/auth/AuthProvider";
 import { isOwner } from "../../features/auth/permissions";
 import { operationsApi, type OwnerUser } from "../../services/api/operations";
 import { errorMessage, formatDateTime, idOf } from "../../utils/format";
+import { sanitizeUsername } from "../../utils/username";
 
 type UserForm = {
   name: string;
@@ -194,7 +195,7 @@ export default function OwnerUsersPage() {
           }}
         >
           <label>Name<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
-          <label>Username<input value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label>
+          <label>Username<input value={form.username} onChange={(event) => setForm({ ...form, username: sanitizeUsername(event.target.value) })} /></label>
           <label>Email<input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
           <label>Phone<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
           <label>Age<input type="number" min={5} max={120} value={form.age} onChange={(event) => setForm({ ...form, age: event.target.value })} /></label>

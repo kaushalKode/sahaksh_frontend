@@ -19,6 +19,7 @@ import sahakshLogo from "../../assets/sahaksh-league-logo.png";
 import { Button, ErrorState, LoadingState, Panel, StatusBadge } from "../../components/ui";
 import { SessionShell } from "../../layouts/SessionShell";
 import { useUsernameAvailability } from "../../features/auth/useUsernameAvailability";
+import { sanitizeUsername } from "../../utils/username";
 import { eventsApi } from "../../services/api/events";
 import {
   useCreatePaymentCheckout,
@@ -638,7 +639,7 @@ export default function OrganizationPortalPage() {
                     onChange={(event) => {
                       setUser((current) => ({
                         ...current,
-                        username: event.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""),
+                        username: sanitizeUsername(event.target.value),
                       }));
                       setStepCache({});
                     }}

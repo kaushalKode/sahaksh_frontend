@@ -10,13 +10,14 @@ import { useAuth } from "../../features/auth/AuthProvider";
 import { authApi } from "../../features/auth/auth";
 import { useMyMedia, useMyTickets, useUploadAvatar } from "../../features/events/hooks";
 import { idOf } from "../../utils/format";
+import { sanitizeUsername } from "../../utils/username";
 import { SessionShell } from "../../layouts/SessionShell";
 
 const schema = z.object({
   name: z.string().min(2, "Enter your name."),
   username: z
     .string()
-    .regex(/^[a-zA-Z0-9_.-]{3,30}$/, "3–30 characters (letters, numbers, _, ., -).")
+    .regex(/^[a-zA-Z0-9_]{3,30}$/, "3–30 characters (letters, numbers, and underscores only).")
     .optional()
     .or(z.literal("")),
   phone: z.string().min(7, "Enter a valid phone number.").optional().or(z.literal("")),
@@ -119,7 +120,7 @@ export default function AccountPage() {
             </label>
             <label>
               Unique username
-              <input placeholder="e.g. athlete_01" {...form.register("username")} />
+              <input placeholder="e.g. athlete_01" {...form.register("username", { onChange: (event) => form.setValue("username", sanitizeUsername(event.target.value)) })} />
               {form.formState.errors.username && (
                 <small className="field-error" role="alert">
                   {form.formState.errors.username.message}

@@ -17,6 +17,7 @@ import {
   useVerifyRazorpayPayment,
 } from "../../features/events/hooks";
 import { eventsApi } from "../../services/api/events";
+import { sanitizeUsername } from "../../utils/username";
 import type { OrgJoinRegisterResponse, RazorpayOrder, RazorpayVerificationResult } from "../../types/api";
 import {
   errorMessage,
@@ -346,7 +347,7 @@ export default function JoinOrganizationPage() {
                   aria-invalid={usernameAvailability === "taken" || usernameSubmitError}
                   aria-describedby={usernameSubmitError ? "join-username-duplicate" : "join-username-status"}
                   onChange={(e) => {
-                    setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""));
+                    setUsername(sanitizeUsername(e.target.value));
                     registerMutation.reset();
                   }}
                   placeholder="e.g. rohan_99"
