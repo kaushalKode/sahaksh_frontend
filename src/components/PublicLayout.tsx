@@ -5,6 +5,7 @@ import { Link, NavLink } from "react-router-dom";
 import sahakshLogo from "../assets/sahaksh-league-logo.png";
 import { useAuth } from "../features/auth/AuthProvider";
 import { PublicBackdrop } from "./PublicBackdrop";
+import { SahakshSocialLinks } from "./SahakshSocialLinks";
 import { ScrollToTop } from "./ScrollToTop";
 
 export function PublicLayout({ children }: PropsWithChildren) {
@@ -52,6 +53,7 @@ export function PublicLayout({ children }: PropsWithChildren) {
       <main id="main-content" className="public-main" tabIndex={-1}>
         {children}
       </main>
+      <SahakshSocialLinks />
       <footer className="public-footer">
         <div className="footer-brand">
           <span>Sahaksh League · Show Up · Cheer On · Grow Together</span>

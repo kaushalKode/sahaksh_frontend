@@ -65,7 +65,7 @@ import {
   matchCategoryForWeight,
   weighInStatusLabel,
 } from "../../utils/format";
-import { findApplicableCompetitionPackage } from "../../utils/pricing";
+import { checkoutPriceBreakdown, findApplicableCompetitionPackage } from "../../utils/pricing";
 
 type UserForm = {
   name: string;
@@ -122,6 +122,7 @@ export default function OrganizationPortalPage() {
   const [eventId, setEventId] = useState("");
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
+  const [couponCode, setCouponCode] = useState("");
   const [user, setUser] = useState<UserForm>(emptyUser);
   const usernameAvailability = useUsernameAvailability(user.username);
   const [stepCache, setStepCache] = useState<StepCache>({});
@@ -346,6 +347,7 @@ export default function OrganizationPortalPage() {
           eventId,
           eventOrganizationId: selectedAssociation ? idOf(selectedAssociation) : undefined,
           quantity: ticketQuantity,
+          couponCode: couponCode.trim().toUpperCase() || undefined,
           resume: stepCache,
           onStepProgress: (partial) => setStepCache((prev) => ({ ...prev, ...partial })),
         },
@@ -365,6 +367,7 @@ export default function OrganizationPortalPage() {
         user: payload,
         eventId,
         competitionIds: selectedCompetitions,
+        couponCode: couponCode.trim().toUpperCase() || undefined,
         resume: stepCache,
         onStepProgress: (partial) => setStepCache((prev) => ({ ...prev, ...partial })),
       },
@@ -537,11 +540,12 @@ export default function OrganizationPortalPage() {
   const isCaptured = paymentResult?.payment.status === "CAPTURED";
   const isFailed = paymentResult?.payment.status === "FAILED";
   const checkoutGst = activeCheckout
-    ? {
-        subtotal: Number(activeCheckout.order.subtotal ?? activeCheckout.checkout.amount),
-        gst: Number(activeCheckout.order.total ?? activeCheckout.checkout.amount) - Number(activeCheckout.order.subtotal ?? activeCheckout.checkout.amount),
+    ? checkoutPriceBreakdown({
+        originalSubtotal: Number(estimatedTotal ?? activeCheckout.order.subtotal ?? activeCheckout.checkout.amount),
         total: Number(activeCheckout.order.total ?? activeCheckout.checkout.amount),
-      }
+        hasCoupon: Boolean(activeCheckout.order.couponCode || couponCode.trim()),
+        discountAmount: activeCheckout.order.discountAmount,
+      })
     : null;
 
   return (
@@ -867,6 +871,12 @@ export default function OrganizationPortalPage() {
                   </>
                 )}
 
+                <label>
+                  Discount coupon (optional)
+                  <input value={couponCode} onChange={(event) => setCouponCode(event.target.value.toUpperCase())} maxLength={40} placeholder="Enter coupon code" autoCapitalize="characters" />
+                  <small className="muted">Applied to the amount before GST.</small>
+                </label>
+
                 {setupError && (
                   <p className="field-error" role="alert">
                     {errorMessage(setupError, "Unable to create order and start mock checkout.")}
@@ -944,9 +954,13 @@ export default function OrganizationPortalPage() {
                   ) : null}
                   {checkoutGst && (
                     <>
-                      <span>Amount before GST: {formatCurrency(checkoutGst.subtotal, activeCheckout.checkout.currency)}</span>
-                      <span>GST (18%): {formatCurrency(checkoutGst.gst, activeCheckout.checkout.currency)}</span>
-                      <span><b>Total including GST: {formatCurrency(checkoutGst.total, activeCheckout.checkout.currency)}</b></span>
+                      {(activeCheckout.order.couponCode || couponCode.trim()) && <span>Coupon applied: <b>{activeCheckout.order.couponCode || couponCode.trim().toUpperCase()}</b></span>}
+                      <div className="checkout-receipt" aria-label="Payment receipt">
+                        <div className="receipt-line"><span>Amount before discount</span><strong>{formatCurrency(checkoutGst.originalSubtotal, activeCheckout.checkout.currency)}</strong></div>
+                        {(checkoutGst.discount > 0 || activeCheckout.order.couponCode || couponCode.trim()) && <div className="receipt-line receipt-discount"><span>Coupon discount</span><strong>−{formatCurrency(checkoutGst.discount, activeCheckout.checkout.currency)}</strong></div>}
+                        <div className="receipt-line"><span>GST <small>18% on {formatCurrency(checkoutGst.taxableSubtotal, activeCheckout.checkout.currency)}</small></span><strong>{formatCurrency(checkoutGst.gst, activeCheckout.checkout.currency)}</strong></div>
+                        <div className="receipt-line receipt-total"><span>Total to pay</span><strong>{formatCurrency(checkoutGst.total, activeCheckout.checkout.currency)}</strong></div>
+                      </div>
                       <small className="muted">
                         Checkout session amount: {formatCurrency(activeCheckout.checkout.amount, activeCheckout.checkout.currency)}
                       </small>

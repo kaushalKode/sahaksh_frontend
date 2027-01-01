@@ -107,6 +107,7 @@ export default function PublicEventPage() {
   const [selectedCategoryName, setSelectedCategoryName] = useState<string>("ALL");
   const [selectedGymName, setSelectedGymName] = useState<string>("ALL");
   const [groupByCategory, setGroupByCategory] = useState<boolean>(true);
+  const [collapsedCategoryGroups, setCollapsedCategoryGroups] = useState<Record<string, boolean>>({});
   const [searchTerm, setSearchTerm] = useState("");
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [manualOrgCode, setManualOrgCode] = useState("");
@@ -392,19 +393,31 @@ export default function PublicEventPage() {
   }, [cardItems, searchTerm, selectedCategoryName, selectedCompetitionId, selectedGymName]);
 
   const groupedCards = useMemo(() => {
-    const groups = new Map<string, { label: string; range: string; items: ParticipantCardItem[] }>();
+    const groups = new Map<string, {
+      competitionName: string;
+      categories: Map<string, { label: string; range: string; items: ParticipantCardItem[] }>;
+    }>();
     filteredCards.forEach((item) => {
       const cat = item.participant.category;
-      const key = cat?.name ?? "__UNCATEGORIZED__";
-      const existing = groups.get(key) ?? {
+      const competition = groups.get(item.competitionId) ?? {
+        competitionName: item.competition.name,
+        categories: new Map(),
+      };
+      const categoryKey = cat ? idOf(cat) || cat.name : "__UNCATEGORIZED__";
+      const existing = competition.categories.get(categoryKey) ?? {
         label: cat?.name ?? "Uncategorized / Open",
         range: cat ? formatWeightRange(cat) : "No weight bracket",
         items: [],
       };
       existing.items.push(item);
-      groups.set(key, existing);
+      competition.categories.set(categoryKey, existing);
+      groups.set(item.competitionId, competition);
     });
-    return Array.from(groups.entries());
+    return Array.from(groups.entries()).map(([competitionId, group]) => ({
+      competitionId,
+      competitionName: group.competitionName,
+      categories: Array.from(group.categories.entries()).map(([key, category]) => ({ key, ...category })),
+    }));
   }, [filteredCards]);
 
   const activeItem = useMemo(
@@ -1032,16 +1045,25 @@ export default function PublicEventPage() {
             <LoadingState message="Loading participating athletes…" />
           ) : filteredCards.length > 0 ? (
             groupByCategory && categoryOptions.length > 0 ? (
-              <div style={{ display: "grid", gap: 18 }}>
-                {groupedCards.map(([groupKey, group]) => (
-                  <div className="category-group-block" key={groupKey}>
-                    <div className="category-group-head">
-                      <strong>{group.label}</strong>
-                      <span className="muted">
-                        {group.range} · {group.items.length} athlete(s)
-                      </span>
-                    </div>
-                    <div className="participant-card-grid">
+              <div className="competition-category-groups">
+                {groupedCards.map((competitionGroup) => (
+                  <section className="competition-group-block" key={competitionGroup.competitionId}>
+                    <header className="competition-group-head">
+                      <Trophy size={15} aria-hidden="true" />
+                      <h3>{competitionGroup.competitionName}</h3>
+                      <span>{competitionGroup.categories.length} weight {competitionGroup.categories.length === 1 ? "group" : "groups"}</span>
+                    </header>
+                    {competitionGroup.categories.map((group) => {
+                      const categoryGroupId = `${competitionGroup.competitionId}:${group.key}`;
+                      const expanded = !collapsedCategoryGroups[categoryGroupId];
+                      return <section className="category-group-block" key={categoryGroupId}>
+                      <button className="category-group-head category-group-toggle" type="button" aria-expanded={expanded} onClick={() => setCollapsedCategoryGroups((current) => ({ ...current, [categoryGroupId]: !current[categoryGroupId] }))}>
+                        <span className="category-group-title"><ChevronRight className="category-group-chevron" size={14} aria-hidden="true" /><h4>{group.label}</h4></span>
+                        <span className="category-group-meta">
+                          <b>{group.range}</b><i aria-hidden="true">·</i>{group.items.length} athlete{group.items.length === 1 ? "" : "s"}
+                        </span>
+                      </button>
+                      {expanded && <div className="participant-card-grid">
                       {group.items.map((item) => {
                         const { participant: p, competition } = item;
                         const isVoted = votedKeys.has(item.key);
@@ -1149,8 +1171,10 @@ export default function PublicEventPage() {
                           </article>
                         );
                       })}
-                    </div>
-                  </div>
+                      </div>}
+                    </section>;
+                    })}
+                  </section>
                 ))}
               </div>
             ) : (

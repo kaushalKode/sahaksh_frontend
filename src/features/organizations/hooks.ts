@@ -228,6 +228,7 @@ export const useCreateAndRegisterParticipant = () => {
       user,
       eventId,
       competitionIds,
+      couponCode,
       resume,
       onStepProgress,
     }: {
@@ -235,6 +236,7 @@ export const useCreateAndRegisterParticipant = () => {
       user: OrgUserCreateInput;
       eventId: string;
       competitionIds: string[];
+      couponCode?: string;
       resume?: {
         user?: User;
         participant?: Participant;
@@ -278,6 +280,7 @@ export const useCreateAndRegisterParticipant = () => {
         const orderResult = await eventsApi.createOrder({
           eventId,
           registrationCompetitionIds: entryIds,
+          couponCode: couponCode?.trim() || undefined,
         });
         order = orderResult.order;
         items = orderResult.items;
@@ -317,6 +320,7 @@ export const useCreateAndCheckoutVisitor = () => {
       eventId,
       eventOrganizationId,
       quantity,
+      couponCode,
       resume,
       onStepProgress,
     }: {
@@ -325,6 +329,7 @@ export const useCreateAndCheckoutVisitor = () => {
       eventId: string;
       eventOrganizationId?: string;
       quantity: number;
+      couponCode?: string;
       resume?: {
         user?: User;
         order?: Order;
@@ -347,6 +352,7 @@ export const useCreateAndCheckoutVisitor = () => {
           quantity,
           eventOrganizationId,
           visitorUserId: idOf(createdUser),
+          couponCode: couponCode?.trim() || undefined,
         });
         order = orderResult.order;
         items = orderResult.items;

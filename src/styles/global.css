@@ -709,6 +709,79 @@ input[type="checkbox"] {
     width: 100%;
 }
 
+.checkout-receipt {
+    flex: 1 1 100%;
+    display: grid;
+    gap: 0;
+    padding: 8px 14px;
+    border: 1px solid rgba(244, 180, 0, 0.24);
+    border-radius: 8px;
+    background: rgba(7, 8, 9, 0.58);
+}
+
+.price-preview .checkout-receipt span {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    text-transform: none;
+}
+
+.price-preview .checkout-receipt .receipt-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.13);
+    border-radius: 0;
+    background: transparent;
+    color: #e8e2d9;
+    font-size: 13px;
+    text-transform: none;
+}
+
+.price-preview .checkout-receipt .receipt-line strong {
+    flex: 0 0 auto;
+    width: auto;
+    color: #fff;
+    font: 700 14px 'IBM Plex Mono';
+    letter-spacing: 0;
+    text-align: right;
+}
+
+.price-preview .checkout-receipt .receipt-line small {
+    display: block;
+    width: auto;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 10px;
+    text-transform: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.price-preview .checkout-receipt .receipt-discount,
+.price-preview .checkout-receipt .receipt-discount strong {
+    color: #82d6a0;
+}
+
+.price-preview .checkout-receipt .receipt-total {
+    padding: 13px 0 9px;
+    border: 0;
+    color: #ffd66b;
+    font-weight: 700;
+}
+
+.price-preview .checkout-receipt .receipt-total strong {
+    color: #ffd66b;
+    font-size: 20px;
+}
+
 .workspace-header {
     max-width: 780px;
 }
@@ -2287,6 +2360,41 @@ code {
 .public-footer {
     position: relative;
     z-index: 1;
+}
+
+.sahaksh-social-links {
+    width: min(100% - 56px, 1384px);
+    margin: 22px auto 0;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: rgba(18, 20, 22, 0.72);
+    color: #c7b7b0;
+    font: 600 11px 'IBM Plex Mono';
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.sahaksh-social-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 11px;
+    border: 1px solid rgba(244, 180, 0, 0.24);
+    border-radius: 8px;
+    color: #f6d176;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sahaksh-social-links a:hover {
+    border-color: rgba(244, 180, 0, 0.6);
+    background: rgba(244, 180, 0, 0.1);
+    color: #fff;
 }
 
 /* Modals are rendered inside the public main content. Lift that stacking
@@ -6751,8 +6859,8 @@ code {
 /* Category Group Wrapper for Participant Views */
 .category-group-block {
     display: grid;
-    gap: 14px;
-    padding: 18px 20px;
+    gap: 10px;
+    padding: 11px 14px;
     border-radius: 16px;
     background: rgba(20, 20, 22, 0.72);
     border: 1px solid #30343e;
@@ -6772,6 +6880,22 @@ code {
     text-transform: uppercase;
     color: var(--ivory);
 }
+.competition-category-groups { display: grid; gap: 12px; }
+.competition-group-block { display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(244, 180, 0, .3); border-radius: 14px; background: linear-gradient(145deg, rgba(244, 180, 0, .055), rgba(20, 20, 22, .8) 32%); }
+.competition-group-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 2px 8px; border-bottom: 1px solid rgba(244, 180, 0, .22); color: #f7c64f; }
+.competition-group-head h3 { flex: 1; min-width: 0; margin: 0; color: #fff4d5; font: 800 17px/1.1 'Barlow Condensed'; letter-spacing: .035em; text-transform: uppercase; }
+.competition-group-head > span { flex: 0 0 auto; color: #b8a980; font: 600 9px 'IBM Plex Mono'; text-transform: uppercase; }
+.competition-group-block .category-group-block { gap: 10px; padding: 10px 12px; border-color: rgba(255, 255, 255, .09); border-radius: 10px; background: rgba(9, 11, 14, .48); }
+.category-group-block .category-group-head { gap: 6px 12px; padding-bottom: 7px; border-bottom-color: rgba(255, 255, 255, .08); }
+.category-group-head h4 { margin: 0; color: #f3eee5; font: 800 15px/1.1 'Barlow Condensed'; letter-spacing: .04em; text-transform: uppercase; }
+.category-group-toggle { width: 100%; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.category-group-toggle:focus-visible { outline: 2px solid #f7d477; outline-offset: 3px; border-radius: 6px; }
+.category-group-title { display: inline-flex; align-items: center; gap: 7px; }
+.category-group-chevron { flex: 0 0 auto; color: #f7c64f; transition: transform 150ms ease; }
+.category-group-toggle[aria-expanded="true"] .category-group-chevron { transform: rotate(90deg); }
+.category-group-meta { display: inline-flex; align-items: center; gap: 8px; color: #aeb4be; font: 500 10px 'IBM Plex Mono'; text-transform: none; }
+.category-group-meta b { padding: 3px 7px; border: 1px solid rgba(244, 180, 0, .3); border-radius: 999px; background: rgba(244, 180, 0, .09); color: #f7d477; font: 700 10px 'IBM Plex Mono'; white-space: nowrap; }
+.category-group-meta i { color: #626a76; font-style: normal; }
 .gym-home-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .gym-home-card { border: 1px solid #303947; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 16px; text-align: center; transition: transform .16s ease, border-color .16s ease; }
 .gym-home-card:hover, .gym-home-card:focus-visible { border-color: #60a5fa; transform: translateY(-2px); }

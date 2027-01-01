@@ -3,6 +3,7 @@ import type {
   Analytics,
   Category,
   CategoryInput,
+  Coupon,
   Checkin,
   CheckoutSession,
   CommentItem,
@@ -362,7 +363,14 @@ export const eventsApi = {
     fitnessIndustryRole?: "GYM_OWNER" | "TRAINER" | "COACH" | "OTHER";
     competitionIds?: string[];
     quantity?: number;
+    couponCode?: string;
   }) => api.post<OrgJoinRegisterResponse>("/public/registrations", payload).then((r) => r.data),
+
+  coupons: (signal?: AbortSignal) => api.get<unknown>("/coupons", { signal }).then((r) => collectionFrom<Coupon>(r.data, "coupons")),
+  createCoupon: (payload: Pick<Coupon, "code" | "type" | "value" | "startsAt" | "endsAt">) =>
+    api.post<Coupon>("/coupons", payload).then((r) => r.data),
+  setCouponActive: (couponId: string, isActive: boolean) =>
+    api.patch<Coupon>(`/coupons/${couponId}`, { isActive }).then((r) => r.data),
 
   // Commerce: Orders, Payments, Commissions, Refunds
   orders: (eventId: string, signal?: AbortSignal) =>
@@ -375,13 +383,14 @@ export const eventsApi = {
       .then((r) => collectionFrom<Order>(r.data, "orders")),
   getOrder: (orderId: string, signal?: AbortSignal) =>
     api.get<Order>(`/orders/${orderId}`, { signal }).then((r) => r.data),
-  createOrder: (payload: { eventId: string; registrationCompetitionIds: string[]; currency?: string }) =>
+  createOrder: (payload: { eventId: string; registrationCompetitionIds: string[]; currency?: string; couponCode?: string }) =>
     api.post<{ order: Order; items: OrderItem[] }>("/orders", payload).then((r) => r.data),
   createTicketOrder: (payload: {
     eventId: string;
     quantity?: number;
     eventOrganizationId?: string;
     visitorUserId?: string;
+    couponCode?: string;
   }) => api.post<{ order: Order; items: OrderItem[] }>("/orders/tickets", payload).then((r) => r.data),
   payments: (eventId: string, signal?: AbortSignal) =>
     api

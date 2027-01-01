@@ -423,6 +423,9 @@ export interface Order {
   eventId?: string | Event;
   userId?: string | User;
   subtotal?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  coupon?: { code?: string; type?: "PERCENT" | "FLAT"; value?: number } | null;
   total?: number;
   totalAmount?: number;
   amount?: number;
@@ -431,6 +434,18 @@ export interface Order {
   metadata?: Record<string, unknown>;
   items?: OrderItem[];
   payments?: Payment[];
+  createdAt?: string;
+}
+
+export interface Coupon {
+  id?: string;
+  _id?: string;
+  code: string;
+  type: "PERCENT" | "FLAT";
+  value: number;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
   createdAt?: string;
 }
 

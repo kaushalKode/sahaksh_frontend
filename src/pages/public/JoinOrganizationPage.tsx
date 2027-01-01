@@ -30,7 +30,7 @@ import {
   matchCategoryForWeight,
   weighInStatusLabel,
 } from "../../utils/format";
-import { findApplicableCompetitionPackage } from "../../utils/pricing";
+import { checkoutPriceBreakdown, findApplicableCompetitionPackage } from "../../utils/pricing";
 
 const BIO_CHARACTER_LIMIT = 280;
 
@@ -73,6 +73,7 @@ export default function JoinOrganizationPage() {
   const [eventId, setEventId] = useState("");
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
+  const [couponCode, setCouponCode] = useState("");
 
   useEffect(() => {
     if (!displayImageFile) {
@@ -168,11 +169,12 @@ export default function JoinOrganizationPage() {
     return ticketPrice.amount * Math.max(1, ticketQuantity);
   }, [compPrice, uncoveredCompetitionCount, packagePrice, regPrice, role, selectedCompetitions.length, ticketPrice, ticketQuantity]);
   const checkoutGst = razorpayOrder && registrationResult
-    ? {
-        subtotal: Number(registrationResult.order.subtotal ?? razorpayOrder.amount / 100),
-        gst: Number(registrationResult.order.total ?? razorpayOrder.amount / 100) - Number(registrationResult.order.subtotal ?? razorpayOrder.amount / 100),
+    ? checkoutPriceBreakdown({
+        originalSubtotal: Number(estimatedTotal ?? registrationResult.order.subtotal ?? razorpayOrder.amount / 100),
         total: Number(registrationResult.order.total ?? razorpayOrder.amount / 100),
-      }
+        hasCoupon: Boolean(registrationResult.order.couponCode || couponCode.trim()),
+        discountAmount: registrationResult.order.discountAmount,
+      })
     : null;
 
   const toggleCompetition = (cId: string) =>
@@ -206,6 +208,7 @@ export default function JoinOrganizationPage() {
       fitnessIndustryRole: fitnessIndustryRelated ? fitnessIndustryRole : undefined,
       competitionIds: role === "PARTICIPANT" ? selectedCompetitions : undefined,
       quantity: role === "VISITOR" ? ticketQuantity : undefined,
+      couponCode: couponCode.trim() ? couponCode.trim().toUpperCase() : undefined,
     });
   };
 
@@ -613,6 +616,14 @@ export default function JoinOrganizationPage() {
                 </>
               )}
 
+              {selectedEvent && (
+                <label>
+                  Discount coupon (optional)
+                  <input value={couponCode} onChange={(event) => setCouponCode(event.target.value.toUpperCase())} maxLength={40} placeholder="Enter coupon code" autoCapitalize="characters" />
+                  <small className="muted">The coupon is applied to your amount before GST. The final discount and GST are confirmed in the checkout summary.</small>
+                </label>
+              )}
+
               {(registerMutation.error || createCheckout.error) && (
                 <p className="field-error" role="alert">
                   {errorMessage(registerMutation.error ?? createCheckout.error)}
@@ -681,9 +692,13 @@ export default function JoinOrganizationPage() {
                 ) : null}
                 {checkoutGst && (
                   <>
-                    <span>Amount before GST: {formatCurrency(checkoutGst.subtotal, razorpayOrder.currency)}</span>
-                    <span>GST (18%): {formatCurrency(checkoutGst.gst, razorpayOrder.currency)}</span>
-                    <span><b>Total including GST: {formatCurrency(checkoutGst.total, razorpayOrder.currency)}</b></span>
+                    {(registrationResult.order.couponCode || couponCode.trim()) && <span>Coupon applied: <b>{registrationResult.order.couponCode || couponCode.trim().toUpperCase()}</b></span>}
+                    <div className="checkout-receipt" aria-label="Payment receipt">
+                      <div className="receipt-line"><span>Amount before discount</span><strong>{formatCurrency(checkoutGst.originalSubtotal, razorpayOrder.currency)}</strong></div>
+                      {(checkoutGst.discount > 0 || registrationResult.order.couponCode || couponCode.trim()) && <div className="receipt-line receipt-discount"><span>Coupon discount</span><strong>−{formatCurrency(checkoutGst.discount, razorpayOrder.currency)}</strong></div>}
+                      <div className="receipt-line"><span>GST <small>18% on {formatCurrency(checkoutGst.taxableSubtotal, razorpayOrder.currency)}</small></span><strong>{formatCurrency(checkoutGst.gst, razorpayOrder.currency)}</strong></div>
+                      <div className="receipt-line receipt-total"><span>Total to pay</span><strong>{formatCurrency(checkoutGst.total, razorpayOrder.currency)}</strong></div>
+                    </div>
                     <small className="muted">
                       Current Razorpay order amount: {formatCurrency(razorpayOrder.amount / 100, razorpayOrder.currency)}
                     </small>

@@ -55,6 +55,7 @@ export default function PublicCompetitionPage() {
   const [liveVotingParticipantId, setLiveVotingParticipantId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [groupByCategory, setGroupByCategory] = useState(true);
+  const [collapsedCategoryGroups, setCollapsedCategoryGroups] = useState<Record<string, boolean>>({});
   const [activeParticipant, setActiveParticipant] = useState<PublicCompetitionParticipant | null>(null);
   const [commentBody, setCommentBody] = useState("");
   const [localVotedIds, setLocalVotedIds] = useState<Record<string, boolean>>({});
@@ -418,16 +419,16 @@ export default function PublicCompetitionPage() {
 
           {filteredParticipants.length ? (
             groupByCategory && categoryOptions.length > 0 ? (
-              <div style={{ display: "grid", gap: 18 }}>
+              <div className="competition-category-groups">
                 {groupedSections.map((group) => (
                   <div className="category-group-block" key={group.key}>
-                    <div className="category-group-head">
-                      <strong>{group.label}</strong>
-                      <span className="muted">
-                        {group.range} · {group.items.length} athlete(s)
+                    <button className="category-group-head category-group-toggle" type="button" aria-expanded={!collapsedCategoryGroups[group.key]} onClick={() => setCollapsedCategoryGroups((current) => ({ ...current, [group.key]: !current[group.key] }))}>
+                      <span className="category-group-title"><ChevronRight className="category-group-chevron" size={14} aria-hidden="true" /><h4>{group.label}</h4></span>
+                      <span className="category-group-meta">
+                        <b>{group.range}</b><i aria-hidden="true">·</i>{group.items.length} athlete{group.items.length === 1 ? "" : "s"}
                       </span>
-                    </div>
-                    <div className="participant-card-grid">
+                    </button>
+                    {!collapsedCategoryGroups[group.key] && <div className="participant-card-grid">
                       {group.items.map((p) => {
                         const isVoted = votedParticipantIds.has(p.participantId);
                         const pComments = comments.filter((c) => c.participantId === p.participantId);
@@ -517,7 +518,7 @@ export default function PublicCompetitionPage() {
                           </article>
                         );
                       })}
-                    </div>
+                    </div>}
                   </div>
                 ))}
               </div>

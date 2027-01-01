@@ -16,6 +16,7 @@ import {
 const CommandCenter = lazy(() => import("../pages/admin/CommandCenter"));
 const EventsPage = lazy(() => import("../pages/admin/EventsPage"));
 const PricingTicketsPage = lazy(() => import("../pages/admin/PricingTicketsPage"));
+const CouponsPage = lazy(() => import("../pages/admin/CouponsPage"));
 const CompetitionsPage = lazy(() => import("../pages/admin/CompetitionsPage"));
 const ResultsPage = lazy(() => import("../pages/admin/ResultsPage"));
 const ParticipantsPage = lazy(() => import("../pages/admin/ParticipantsPage"));
@@ -77,6 +78,7 @@ export const router = createBrowserRouter([
       { index: true, element: load(<CommandCenter />) },
       { path: "events", element: load(<EventsPage />) },
       { path: "pricing", element: load(<PricingTicketsPage />) },
+      { path: "coupons", element: <RequireOwner>{load(<CouponsPage />)}</RequireOwner> },
       { path: "checkins", element: load(<PricingTicketsPage />) },
       { path: "competitions", element: load(<CompetitionsPage />) },
       { path: "results", element: load(<ResultsPage />) },
