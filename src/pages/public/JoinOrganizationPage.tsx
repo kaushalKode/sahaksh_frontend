@@ -616,7 +616,9 @@ export default function JoinOrganizationPage() {
                 </>
               )}
 
-              {selectedEvent && (
+              {selectedEvent && registrationSource === "GYM" && organizationCode ? (
+                <p className="muted">Your gym’s active referral offer is applied automatically at checkout and takes priority over any coupon code.</p>
+              ) : selectedEvent && (
                 <label>
                   Discount coupon (optional)
                   <input value={couponCode} onChange={(event) => setCouponCode(event.target.value.toUpperCase())} maxLength={40} placeholder="Enter coupon code" autoCapitalize="characters" />
@@ -692,10 +694,10 @@ export default function JoinOrganizationPage() {
                 ) : null}
                 {checkoutGst && (
                   <>
-                    {(registrationResult.order.couponCode || couponCode.trim()) && <span>Coupon applied: <b>{registrationResult.order.couponCode || couponCode.trim().toUpperCase()}</b></span>}
+                    {(registrationResult.order.couponCode || couponCode.trim() || checkoutGst.discount > 0) && <span>{registrationSource === "GYM" ? "Gym referral discount applied" : "Coupon applied"}{registrationResult.order.couponCode ? <>: <b>{registrationResult.order.couponCode}</b></> : couponCode.trim() && registrationSource !== "GYM" ? <>: <b>{couponCode.trim().toUpperCase()}</b></> : null}</span>}
                     <div className="checkout-receipt" aria-label="Payment receipt">
                       <div className="receipt-line"><span>Amount before discount</span><strong>{formatCurrency(checkoutGst.originalSubtotal, razorpayOrder.currency)}</strong></div>
-                      {(checkoutGst.discount > 0 || registrationResult.order.couponCode || couponCode.trim()) && <div className="receipt-line receipt-discount"><span>Coupon discount</span><strong>−{formatCurrency(checkoutGst.discount, razorpayOrder.currency)}</strong></div>}
+                      {(checkoutGst.discount > 0 || registrationResult.order.couponCode || couponCode.trim()) && <div className="receipt-line receipt-discount"><span>{registrationSource === "GYM" ? "Gym / coupon discount" : "Coupon discount"}</span><strong>−{formatCurrency(checkoutGst.discount, razorpayOrder.currency)}</strong></div>}
                       <div className="receipt-line"><span>GST <small>18% on {formatCurrency(checkoutGst.taxableSubtotal, razorpayOrder.currency)}</small></span><strong>{formatCurrency(checkoutGst.gst, razorpayOrder.currency)}</strong></div>
                       <div className="receipt-line receipt-total"><span>Total to pay</span><strong>{formatCurrency(checkoutGst.total, razorpayOrder.currency)}</strong></div>
                     </div>

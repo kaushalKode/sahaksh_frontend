@@ -367,8 +367,10 @@ export const eventsApi = {
   }) => api.post<OrgJoinRegisterResponse>("/public/registrations", payload).then((r) => r.data),
 
   coupons: (signal?: AbortSignal) => api.get<unknown>("/coupons", { signal }).then((r) => collectionFrom<Coupon>(r.data, "coupons")),
-  createCoupon: (payload: Pick<Coupon, "code" | "type" | "value" | "startsAt" | "endsAt">) =>
+  createCoupon: (payload: Pick<Coupon, "code" | "type" | "value" | "startsAt" | "endsAt"> & { organizationId?: string }) =>
     api.post<Coupon>("/coupons", payload).then((r) => r.data),
+  updateCoupon: (couponId: string, payload: Partial<Pick<Coupon, "code" | "type" | "value" | "startsAt" | "endsAt">>) =>
+    api.patch<Coupon>(`/coupons/${couponId}`, payload).then((r) => r.data),
   setCouponActive: (couponId: string, isActive: boolean) =>
     api.patch<Coupon>(`/coupons/${couponId}`, { isActive }).then((r) => r.data),
 

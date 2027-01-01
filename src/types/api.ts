@@ -446,6 +446,8 @@ export interface Coupon {
   startsAt: string;
   endsAt: string;
   isActive: boolean;
+  organizationId?: string | null;
+  organization?: Organization | null;
   createdAt?: string;
 }
 
