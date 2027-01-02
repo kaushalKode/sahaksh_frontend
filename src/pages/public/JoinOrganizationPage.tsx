@@ -74,6 +74,8 @@ export default function JoinOrganizationPage() {
   const [selectedCompetitions, setSelectedCompetitions] = useState<string[]>([]);
   const [ticketQuantity, setTicketQuantity] = useState(1);
   const [couponCode, setCouponCode] = useState("");
+  const [validatedCouponKey, setValidatedCouponKey] = useState("");
+  const normalizedCouponCode = couponCode.trim().toUpperCase();
 
   useEffect(() => {
     if (!displayImageFile) {
@@ -114,9 +116,16 @@ export default function JoinOrganizationPage() {
     onSuccess: async (res) => {
       setRegistrationResult(res);
       setRegistrationToken(res.registrationToken);
-      const checkoutOrder = await createCheckout.mutateAsync({ orderId: idOf(res.order), authToken: res.registrationToken });
-      setRazorpayOrder(checkoutOrder);
+      try {
+        const checkoutOrder = await createCheckout.mutateAsync({ orderId: idOf(res.order), authToken: res.registrationToken });
+        setRazorpayOrder(checkoutOrder);
+      } catch {
+        setRazorpayOrder(null);
+      }
     },
+  });
+  const couponValidationMutation = useMutation({
+    mutationFn: (payload: Parameters<typeof eventsApi.validatePublicCoupon>[0]) => eventsApi.validatePublicCoupon(payload),
   });
   const usernameSubmitError = duplicateFieldLabel(registerMutation.error) === "username";
 
@@ -152,6 +161,10 @@ export default function JoinOrganizationPage() {
     (competitionId) => !packagePrice?.competitionIds?.map(String).includes(String(competitionId)),
   ).length;
   const ticketPrice = activePricing.find((p) => p.chargeType === "TICKET");
+  const couponCurrency = role === "PARTICIPANT"
+    ? packagePrice?.currency ?? regPrice?.currency ?? compPrice?.currency ?? "INR"
+    : ticketPrice?.currency ?? "INR";
+  const couponValidationKey = `${normalizedCouponCode}|${registrationSource}|${registrationSource === "GYM" ? organizationCode.trim().toUpperCase() : ""}|${eventId}|${role}|${couponCurrency}|${selectedCompetitions.slice().sort().join(",")}|${ticketQuantity}`;
 
   const participantPricingReady = Boolean((uncoveredCompetitionCount === 0 || regPrice) && (uncoveredCompetitionCount <= 1 || compPrice));
   const visitorPricingReady = Boolean(ticketPrice);
@@ -182,13 +195,32 @@ export default function JoinOrganizationPage() {
       prev.includes(cId) ? prev.filter((item) => item !== cId) : [...prev, cId],
     );
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const checkCoupon = async (): Promise<boolean> => {
+    if (!normalizedCouponCode) return true;
+    try {
+      await couponValidationMutation.mutateAsync({
+        couponCode: normalizedCouponCode,
+        registrationSource,
+        gymCode: registrationSource === "GYM" ? organizationCode : undefined,
+        currency: couponCurrency,
+        subtotal: estimatedTotal ?? 0,
+      });
+      setValidatedCouponKey(couponValidationKey);
+      return true;
+    } catch {
+      setValidatedCouponKey("");
+      return false;
+    }
+  };
+
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventId) return;
     if (!emailVerified || !emailVerificationId) {
       setEmailVerificationMessage("Verify your email before continuing to payment.");
       return;
     }
+    if (normalizedCouponCode && validatedCouponKey !== couponValidationKey && !(await checkCoupon())) return;
     registerMutation.mutate({
       role,
       name: name.trim(),
@@ -208,7 +240,7 @@ export default function JoinOrganizationPage() {
       fitnessIndustryRole: fitnessIndustryRelated ? fitnessIndustryRole : undefined,
       competitionIds: role === "PARTICIPANT" ? selectedCompetitions : undefined,
       quantity: role === "VISITOR" ? ticketQuantity : undefined,
-      couponCode: couponCode.trim() ? couponCode.trim().toUpperCase() : undefined,
+      couponCode: normalizedCouponCode || undefined,
     });
   };
 
@@ -616,14 +648,22 @@ export default function JoinOrganizationPage() {
                 </>
               )}
 
-              {selectedEvent && registrationSource === "GYM" && organizationCode ? (
-                <p className="muted">Your gym’s active referral offer is applied automatically at checkout and takes priority over any coupon code.</p>
-              ) : selectedEvent && (
-                <label>
-                  Discount coupon (optional)
-                  <input value={couponCode} onChange={(event) => setCouponCode(event.target.value.toUpperCase())} maxLength={40} placeholder="Enter coupon code" autoCapitalize="characters" />
-                  <small className="muted">The coupon is applied to your amount before GST. The final discount and GST are confirmed in the checkout summary.</small>
-                </label>
+              {selectedEvent && (
+                <div className="form-grid">
+                  {registrationSource === "GYM" && organizationCode && <p className="muted">Your gym’s active referral offer is applied automatically when you leave the coupon field empty. Entered regular coupons are checked before checkout and take precedence.</p>}
+                  <label>
+                    Discount coupon (optional)
+                    <input value={couponCode} onChange={(event) => { setCouponCode(event.target.value.toUpperCase()); setValidatedCouponKey(""); couponValidationMutation.reset(); }} maxLength={40} placeholder="Enter coupon code" autoCapitalize="characters" />
+                    <small className="muted coupon-hint">Discount and GST are confirmed at checkout.</small>
+                  </label>
+                  <div className="form-actions">
+                    <Button type="button" className="secondary" disabled={!normalizedCouponCode || couponValidationMutation.isPending} onClick={() => void checkCoupon()}>
+                      {couponValidationMutation.isPending ? "Applying coupon…" : "Apply coupon"}
+                    </Button>
+                    {validatedCouponKey === couponValidationKey && couponValidationMutation.data && <p className="success-message" role="status">Coupon {couponValidationMutation.data.couponCode} is valid for this registration.</p>}
+                    {couponValidationMutation.error && <p className="field-error" role="alert">{errorMessage(couponValidationMutation.error, "Coupon could not be verified.")}</p>}
+                  </div>
+                </div>
               )}
 
               {(registerMutation.error || createCheckout.error) && (
@@ -635,6 +675,7 @@ export default function JoinOrganizationPage() {
               <Button
                 disabled={
                   registerMutation.isPending ||
+                  couponValidationMutation.isPending ||
                   usernameAvailability === "checking" ||
                   usernameAvailability === "taken" ||
                   createCheckout.isPending ||
@@ -652,7 +693,7 @@ export default function JoinOrganizationPage() {
           </Panel>
         )}
 
-        {registrationResult && razorpayOrder && (
+        {registrationResult && (
           <Panel title="Complete payment to activate & issue QR ticket" eyebrow="Step 2 · Payment gateway">
             <div className="form-grid">
               <div className="quick-stat">
@@ -694,7 +735,7 @@ export default function JoinOrganizationPage() {
                 ) : null}
                 {checkoutGst && (
                   <>
-                    {(registrationResult.order.couponCode || couponCode.trim() || checkoutGst.discount > 0) && <span>{registrationSource === "GYM" ? "Gym referral discount applied" : "Coupon applied"}{registrationResult.order.couponCode ? <>: <b>{registrationResult.order.couponCode}</b></> : couponCode.trim() && registrationSource !== "GYM" ? <>: <b>{couponCode.trim().toUpperCase()}</b></> : null}</span>}
+                    {(registrationResult.order.couponCode || couponCode.trim() || checkoutGst.discount > 0) && <span>{couponCode.trim() ? "Coupon applied" : registrationSource === "GYM" ? "Gym referral discount applied" : "Coupon applied"}{registrationResult.order.couponCode ? <>: <b>{registrationResult.order.couponCode}</b></> : couponCode.trim() ? <>: <b>{couponCode.trim().toUpperCase()}</b></> : null}</span>}
                     <div className="checkout-receipt" aria-label="Payment receipt">
                       <div className="receipt-line"><span>Amount before discount</span><strong>{formatCurrency(checkoutGst.originalSubtotal, razorpayOrder.currency)}</strong></div>
                       {(checkoutGst.discount > 0 || registrationResult.order.couponCode || couponCode.trim()) && <div className="receipt-line receipt-discount"><span>{registrationSource === "GYM" ? "Gym / coupon discount" : "Coupon discount"}</span><strong>−{formatCurrency(checkoutGst.discount, razorpayOrder.currency)}</strong></div>}
@@ -708,7 +749,18 @@ export default function JoinOrganizationPage() {
                 )}
               </div>
 
-              {paymentResult?.payment.status !== "CAPTURED" && (
+              {!razorpayOrder && paymentResult?.payment.status !== "CAPTURED" && (
+                <div className="form-actions">
+                  {createCheckout.isPending
+                    ? <p className="muted" role="status">Preparing your payment checkout…</p>
+                    : <p className="field-error" role="alert">{createCheckout.error ? errorMessage(createCheckout.error, "Payment checkout could not be prepared.") : "Payment checkout is not ready yet."}</p>}
+                  <Button type="button" disabled={createCheckout.isPending} onClick={handleRetryCheckout}>
+                    <RotateCcw size={15} /> {createCheckout.isPending ? "Preparing checkout…" : "Retry checkout setup"}
+                  </Button>
+                </div>
+              )}
+
+              {razorpayOrder && paymentResult?.payment.status !== "CAPTURED" && (
                 <>
                   {paymentMessage && <p className="field-error" role="alert">{paymentMessage}</p>}
                   {(verifyPayment.error || createCheckout.error) && (

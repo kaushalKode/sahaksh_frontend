@@ -365,6 +365,13 @@ export const eventsApi = {
     quantity?: number;
     couponCode?: string;
   }) => api.post<OrgJoinRegisterResponse>("/public/registrations", payload).then((r) => r.data),
+  validatePublicCoupon: (payload: {
+    couponCode: string;
+    registrationSource: "SELF" | "GYM" | "USER_REFERRAL";
+    gymCode?: string;
+    currency?: string;
+    subtotal?: number;
+  }) => api.post<{ valid: true; couponCode: string }>("/public/coupons/validate", payload).then((r) => r.data),
 
   coupons: (signal?: AbortSignal) => api.get<unknown>("/coupons", { signal }).then((r) => collectionFrom<Coupon>(r.data, "coupons")),
   createCoupon: (payload: Pick<Coupon, "code" | "type" | "value" | "startsAt" | "endsAt"> & { organizationId?: string }) =>

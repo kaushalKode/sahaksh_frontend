@@ -666,6 +666,12 @@ input[type="checkbox"] {
     font-size: 11px;
 }
 
+.coupon-hint {
+    font-size: 9px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
 .bio-counter {
     text-align: right;
 }

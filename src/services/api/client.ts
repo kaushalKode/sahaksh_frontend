@@ -2,9 +2,9 @@ import axios from 'axios';
 import type { ApiError } from '../../types/api';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api/v1',
-  // baseURL: 'http://192.168.1.9:3000/api/v1',
-  // headers: { 'Content-Type': 'application/json' },
+  // baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api/v1',
+  baseURL: 'http://192.168.1.75:3000/api/v1',
+  headers: { 'Content-Type': 'application/json' },
 });
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('event-platform-token');
