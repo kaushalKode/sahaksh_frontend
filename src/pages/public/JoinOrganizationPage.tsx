@@ -733,7 +733,7 @@ export default function JoinOrganizationPage() {
                     </small>
                   </>
                 ) : null}
-                {checkoutGst && (
+                {checkoutGst && razorpayOrder && (
                   <>
                     {(registrationResult.order.couponCode || couponCode.trim() || checkoutGst.discount > 0) && <span>{couponCode.trim() ? "Coupon applied" : registrationSource === "GYM" ? "Gym referral discount applied" : "Coupon applied"}{registrationResult.order.couponCode ? <>: <b>{registrationResult.order.couponCode}</b></> : couponCode.trim() ? <>: <b>{couponCode.trim().toUpperCase()}</b></> : null}</span>}
                     <div className="checkout-receipt" aria-label="Payment receipt">
